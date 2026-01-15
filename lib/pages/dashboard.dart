@@ -1,5 +1,6 @@
 import 'package:dukakiganjani/pages/debts.dart';
 import 'package:dukakiganjani/pages/expenses.dart';
+import 'package:dukakiganjani/pages/employees.dart';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../model/store.dart';
@@ -164,7 +165,13 @@ class OwnerDashboardPage extends StatelessWidget {
             _buildActionButton(
               icon: Icons.people_outline,
               label: 'dashboard.staff'.tr(),
-              onTap: () {},
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) => EmployeesPage(store: store),
+                  ),
+                );
+              },
             ),
             _buildActionButton(
               icon: Icons.bar_chart_rounded,
