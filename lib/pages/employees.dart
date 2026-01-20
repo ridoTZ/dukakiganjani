@@ -1,8 +1,16 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/services.dart';
 import '../model/store.dart';
 import '../model/employees.dart';
 import '../services/supabase_service.dart';
+
+extension StringExtension on String {
+  String capitalize() {
+    return "${this[0].toUpperCase()}${substring(1)}";
+  }
+}
 
 class EmployeesPage extends StatefulWidget {
   final Store store;
@@ -18,7 +26,7 @@ class EmployeesPage extends StatefulWidget {
 
 class _EmployeesPageState extends State<EmployeesPage> {
   bool _isLoading = true;
-  List<Employee> _employees = [];
+  List<StoreEmployee> _storeEmployees = [];
 
   @override
   void initState() {
@@ -30,12 +38,16 @@ class _EmployeesPageState extends State<EmployeesPage> {
     setState(() => _isLoading = true);
 
     try {
-      final employees = await SupabaseService.getEmployeesForStore(widget.store.id);
+      debugPrint('📋 Loading employees for store: ${widget.store.id}');
+      final storeEmployees = await SupabaseService.getEmployeesForStore(widget.store.id);
+      debugPrint('✅ Successfully loaded ${storeEmployees.length} employees');
       setState(() {
-        _employees = employees;
+        _storeEmployees = storeEmployees;
         _isLoading = false;
       });
-    } catch (e) {
+    } catch (e, stackTrace) {
+      debugPrint('❌ Failed to load employees: $e');
+      debugPrint('Stack trace: $stackTrace');
       setState(() => _isLoading = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -56,7 +68,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
     });
   }
 
-  void _showEmployeeDetails(Employee employee) {
+  void _showEmployeeDetails(StoreEmployee storeEmployee) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -64,23 +76,27 @@ class _EmployeesPageState extends State<EmployeesPage> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       builder: (context) => EmployeeDetailsSheet(
-        employee: employee,
+        storeEmployee: storeEmployee,
         onDelete: () {
           Navigator.pop(context);
           _loadEmployees();
         },
         onEdit: () {
           Navigator.pop(context);
-          _showEditEmployeeDialog(employee);
+          _showEditEmployeeDialog(storeEmployee);
+        },
+        onStatusChange: () {
+          Navigator.pop(context);
+          _loadEmployees();
         },
       ),
     );
   }
 
-  void _showEditEmployeeDialog(Employee employee) {
+  void _showEditEmployeeDialog(StoreEmployee storeEmployee) {
     showDialog(
       context: context,
-      builder: (context) => AddEmployeeDialog(employee: employee),
+      builder: (context) => AddEmployeeDialog(storeEmployee: storeEmployee),
     ).then((result) {
       if (result == true) {
         _loadEmployees();
@@ -117,17 +133,17 @@ class _EmployeesPageState extends State<EmployeesPage> {
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
-          : _employees.isEmpty
+          : _storeEmployees.isEmpty
               ? _buildEmptyState()
               : ListView.separated(
                   padding: const EdgeInsets.all(16),
-                  itemCount: _employees.length,
+                  itemCount: _storeEmployees.length,
                   separatorBuilder: (context, index) => const SizedBox(height: 12),
                   itemBuilder: (context, index) {
-                    final employee = _employees[index];
+                    final storeEmployee = _storeEmployees[index];
                     return InkWell(
-                      onTap: () => _showEmployeeDetails(employee),
-                      child: _buildEmployeeCard(employee),
+                      onTap: () => _showEmployeeDetails(storeEmployee),
+                      child: _buildEmployeeCard(storeEmployee),
                     );
                   },
                 ),
@@ -176,7 +192,9 @@ class _EmployeesPageState extends State<EmployeesPage> {
     );
   }
 
-  Widget _buildEmployeeCard(Employee employee) {
+  Widget _buildEmployeeCard(StoreEmployee storeEmployee) {
+    final isActive = storeEmployee.employee?.isActive ?? true;
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -190,11 +208,13 @@ class _EmployeesPageState extends State<EmployeesPage> {
           Row(
             children: [
               CircleAvatar(
-                backgroundColor: const Color(0xFF00C853).withOpacity(0.1),
+                backgroundColor: isActive
+                    ? const Color(0xFF00C853).withOpacity(0.1)
+                    : Colors.grey.shade300,
                 child: Text(
-                  employee.name.isNotEmpty ? employee.name[0].toUpperCase() : '?',
-                  style: const TextStyle(
-                    color: Color(0xFF00C853),
+                  storeEmployee.displayName.isNotEmpty ? storeEmployee.displayName[0].toUpperCase() : '?',
+                  style: TextStyle(
+                    color: isActive ? const Color(0xFF00C853) : Colors.grey.shade600,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -204,15 +224,37 @@ class _EmployeesPageState extends State<EmployeesPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      employee.name,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            storeEmployee.displayName,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: isActive ? Colors.black : Colors.grey.shade600,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: isActive ? Colors.green.shade100 : Colors.red.shade100,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            isActive ? 'Active' : 'Inactive',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: isActive ? Colors.green.shade800 : Colors.red.shade800,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     Text(
-                      'ID: ${employee.employeeId}',
+                      'Role: ${storeEmployee.role.value}',
                       style: TextStyle(
                         fontSize: 14,
                         color: Colors.grey.shade600,
@@ -221,47 +263,56 @@ class _EmployeesPageState extends State<EmployeesPage> {
                   ],
                 ),
               ),
-              if (employee.role != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF00C853).withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(12),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: _getRoleColor(storeEmployee.role).withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  storeEmployee.role.value,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: _getRoleColor(storeEmployee.role),
+                    fontWeight: FontWeight.w500,
                   ),
+                ),
+              ),
+            ],
+          ),
+          if (storeEmployee.phone != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              storeEmployee.phone!,
+              style: TextStyle(
+                fontSize: 14,
+                color: Colors.grey.shade600,
+              ),
+            ),
+          ],
+          if (storeEmployee.username != null && storeEmployee.username!.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
                   child: Text(
-                    employee.role!,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Color(0xFF00C853),
-                      fontWeight: FontWeight.w500,
+                    'Username: ${storeEmployee.username}',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: Colors.grey.shade600,
                     ),
                   ),
                 ),
-            ],
-          ),
-          if (employee.phone != null || employee.salary != null) ...[
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                if (employee.phone != null)
-                  Expanded(
-                    child: Text(
-                      employee.phone!,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Colors.grey.shade600,
-                      ),
-                    ),
-                  ),
-                if (employee.salary != null)
-                  Text(
-                    '${employee.salary!.toStringAsFixed(0)} TZS',
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF00C853),
-                    ),
-                  ),
+                IconButton(
+                  icon: const Icon(Icons.copy, size: 16),
+                  color: Colors.grey.shade500,
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: storeEmployee.username!));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Username copied to clipboard')),
+                    );
+                  },
+                ),
               ],
             ),
           ],
@@ -269,14 +320,27 @@ class _EmployeesPageState extends State<EmployeesPage> {
       ),
     );
   }
+
+  Color _getRoleColor(EmployeeRole role) {
+    switch (role) {
+      case EmployeeRole.owner:
+        return Colors.purple;
+      case EmployeeRole.manager:
+        return Colors.blue;
+      case EmployeeRole.cashier:
+        return Colors.green;
+      case EmployeeRole.staff:
+        return Colors.orange;
+    }
+  }
 }
 
 // Add/Edit Employee Dialog
 class AddEmployeeDialog extends StatefulWidget {
-  final Employee? employee;
+  final StoreEmployee? storeEmployee;
   final Store? store;
 
-  const AddEmployeeDialog({Key? key, this.employee, this.store}) : super(key: key);
+  const AddEmployeeDialog({Key? key, this.storeEmployee, this.store}) : super(key: key);
 
   @override
   State<AddEmployeeDialog> createState() => _AddEmployeeDialogState();
@@ -284,228 +348,326 @@ class AddEmployeeDialog extends StatefulWidget {
 
 class _AddEmployeeDialogState extends State<AddEmployeeDialog> {
   final _formKey = GlobalKey<FormState>();
-  final _employeeIdController = TextEditingController();
-  final _nameController = TextEditingController();
+  final _fullNameController = TextEditingController();
+  final _usernameController = TextEditingController();
   final _phoneController = TextEditingController();
   final _pinController = TextEditingController();
-  final _roleController = TextEditingController();
-  final _salaryController = TextEditingController();
+
+  EmployeeRole _selectedRole = EmployeeRole.staff;
 
   @override
   void initState() {
     super.initState();
-    if (widget.employee != null) {
-      _employeeIdController.text = widget.employee!.employeeId;
-      _nameController.text = widget.employee!.name;
-      _phoneController.text = widget.employee!.phone ?? '';
-      _pinController.text = widget.employee!.pin;
-      _roleController.text = widget.employee!.role ?? '';
-      _salaryController.text = widget.employee!.salary?.toString() ?? '';
+
+    if (widget.storeEmployee != null) {
+      _selectedRole = widget.storeEmployee!.role;
+      _fullNameController.text = widget.storeEmployee!.displayName;
+      _phoneController.text = widget.storeEmployee!.phone ?? '';
+    } else {
+      // Add listener to generate username when full name changes
+      _fullNameController.addListener(_generateUsername);
     }
   }
 
   @override
   void dispose() {
-    _employeeIdController.dispose();
-    _nameController.dispose();
+    _fullNameController.removeListener(_generateUsername);
+    _fullNameController.dispose();
+    _usernameController.dispose();
     _phoneController.dispose();
     _pinController.dispose();
-    _roleController.dispose();
-    _salaryController.dispose();
     super.dispose();
+  }
+
+  void _generateUsername() {
+    final fullName = _fullNameController.text.trim();
+    if (fullName.isNotEmpty) {
+      final names = fullName.split(' ');
+      final firstName = names[0].toLowerCase();
+
+      // Generate unique code (4 characters)
+      final randomCode = _generateRandomCode();
+
+      // Create username: firstname + randomcode
+      final username = '$firstName$randomCode';
+      _usernameController.text = username;
+    } else {
+      _usernameController.clear();
+    }
+  }
+
+  String _generateRandomCode() {
+    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    final random = Random();
+    return String.fromCharCodes(
+      Iterable.generate(4, (_) => chars.codeUnitAt(random.nextInt(chars.length))),
+    );
   }
 
   Future<void> _saveEmployee() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final employeeId = _employeeIdController.text.trim();
-    final name = _nameController.text.trim();
-    final phone = _phoneController.text.trim().isEmpty ? null : _phoneController.text.trim();
-    final pin = _pinController.text.trim();
-    final role = _roleController.text.trim().isEmpty ? null : _roleController.text.trim();
-    final salary = _salaryController.text.trim().isEmpty ? null : double.parse(_salaryController.text.trim());
-
     try {
-      if (widget.employee != null) {
-        // Update existing employee
-        await SupabaseService.updateEmployee(
-          employeeId: widget.employee!.id!,
-          name: name,
-          phone: phone,
-          pin: pin,
-          role: role,
-          salary: salary,
+      if (widget.storeEmployee != null) {
+        // Update existing store employee role
+        debugPrint('📝 Updating employee role: ${widget.storeEmployee!.displayName}');
+        await SupabaseService.updateStoreEmployee(
+          storeEmployeeId: widget.storeEmployee!.id,
+          role: _selectedRole,
         );
+        debugPrint('✅ Employee role updated successfully: ${widget.storeEmployee!.displayName}');
       } else {
-        // Add new employee
+        // Add new employee to store
         if (widget.store == null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Store information not available')),
-          );
+          debugPrint('❌ Failed to save employee: Store information not available');
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Store information not available')),
+            );
+          }
           return;
         }
 
-        await SupabaseService.addEmployee(
-          storeId: widget.store!.id,
-          employeeId: employeeId,
-          name: name,
+        // Add new employee and assign to store
+        final fullName = _fullNameController.text.trim();
+        final username = _usernameController.text.trim();
+        final phone = _phoneController.text.trim().isEmpty ? null : _phoneController.text.trim();
+        final pin = _pinController.text.trim();
+
+        debugPrint('➕ Creating new employee: $fullName');
+        // TODO: Implement createEmployee in service with auth integration
+        // For now, this will throw an error as expected
+        final newEmployee = await SupabaseService.createEmployee(
+          fullName: fullName,
+          username: username,
           phone: phone,
           pin: pin,
-          role: role,
-          salary: salary,
         );
+
+        debugPrint('✅ Employee created, now assigning to store with role: ${_selectedRole.value}');
+        await SupabaseService.addEmployeeToStore(
+          storeId: widget.store!.id,
+          employeeId: newEmployee.id,
+          role: _selectedRole,
+        );
+        debugPrint('✅ Employee added to store successfully: ${newEmployee.fullName}');
       }
 
-      Navigator.of(context).pop(true);
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to save employee: $e')),
-      );
+      if (mounted) {
+        Navigator.of(context).pop(true);
+      }
+    } catch (e, stackTrace) {
+      debugPrint('❌ Failed to save employee: $e');
+      debugPrint('Stack trace: $stackTrace');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to save employee: $e')),
+        );
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(
-        widget.employee != null
-            ? 'employees.edit_employee'.tr()
-            : 'employees.add_employee'.tr(),
-      ),
-      content: SingleChildScrollView(
-        child: Form(
-          key: _formKey,
+    return Dialog(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: 500,
+          maxHeight: MediaQuery.of(context).size.height * 0.8,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextFormField(
-                controller: _employeeIdController,
-                decoration: InputDecoration(
-                  labelText: 'employees.employee_id'.tr(),
-                  hintText: 'employees.employee_id_hint'.tr(),
-                  border: const OutlineInputBorder(),
-                ),
-                enabled: widget.employee == null, // Disable editing employee ID
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'employees.employee_id_required'.tr();
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _nameController,
-                decoration: InputDecoration(
-                  labelText: 'employees.name'.tr(),
-                  hintText: 'employees.name_hint'.tr(),
-                  border: const OutlineInputBorder(),
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'employees.name_required'.tr();
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _phoneController,
-                decoration: InputDecoration(
-                  labelText: 'employees.phone'.tr(),
-                  hintText: 'employees.phone_hint'.tr(),
-                  border: const OutlineInputBorder(),
-                ),
-                keyboardType: TextInputType.phone,
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _pinController,
-                decoration: InputDecoration(
-                  labelText: 'employees.pin'.tr(),
-                  hintText: 'employees.pin_hint'.tr(),
-                  border: const OutlineInputBorder(),
-                ),
-                obscureText: true,
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'employees.pin_required'.tr();
-                  }
-                  if (value.length < 4) {
-                    return 'employees.pin_too_short'.tr();
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _roleController,
-                decoration: InputDecoration(
-                  labelText: 'employees.role'.tr(),
-                  hintText: 'employees.role_hint'.tr(),
-                  border: const OutlineInputBorder(),
+              // Title
+              Text(
+                widget.storeEmployee != null
+                    ? 'Edit Employee Role'
+                    : 'Add New Employee',
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: 16),
-              TextFormField(
-                controller: _salaryController,
-                decoration: InputDecoration(
-                  labelText: 'employees.salary'.tr(),
-                  hintText: 'employees.salary_hint'.tr(),
-                  suffixText: 'TZS',
-                  border: const OutlineInputBorder(),
+
+              // Scrollable content
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (widget.storeEmployee != null) ...[
+                          // Show current employee info when editing
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            margin: const EdgeInsets.only(bottom: 16),
+                            decoration: BoxDecoration(
+                              color: Colors.grey.shade100,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Employee: ${widget.storeEmployee!.displayName}',
+                                  style: const TextStyle(fontWeight: FontWeight.w500),
+                                ),
+                                if (widget.storeEmployee!.phone != null)
+                                  Text('Phone: ${widget.storeEmployee!.phone}'),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Current Role: ${widget.storeEmployee!.role.value}',
+                                  style: const TextStyle(fontWeight: FontWeight.w500),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ] else ...[
+                          // New employee form
+                          TextFormField(
+                            controller: _fullNameController,
+                            decoration: const InputDecoration(
+                              labelText: 'Full Name',
+                              border: OutlineInputBorder(),
+                              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            ),
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return 'Please enter full name';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 16),
+                          TextFormField(
+                            controller: _usernameController,
+                            decoration: const InputDecoration(
+                              labelText: 'Username (Auto-generated)',
+                              border: OutlineInputBorder(),
+                              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              filled: true,
+                              fillColor: Color(0xFFF5F5F5),
+                            ),
+                            readOnly: true,
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return 'Username is required';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 16),
+                          TextFormField(
+                            controller: _phoneController,
+                            decoration: const InputDecoration(
+                              labelText: 'Phone (optional)',
+                              border: OutlineInputBorder(),
+                              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            ),
+                            keyboardType: TextInputType.phone,
+                          ),
+                          const SizedBox(height: 16),
+                          TextFormField(
+                            controller: _pinController,
+                            decoration: const InputDecoration(
+                              labelText: 'PIN',
+                              border: OutlineInputBorder(),
+                              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            ),
+                            keyboardType: TextInputType.number,
+                            obscureText: true,
+                            maxLength: 4,
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return 'Please enter PIN';
+                              }
+                              if (value.length < 4) {
+                                return 'PIN must be 4 digits';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 16),
+                        ],
+                        // Role selection (always shown)
+                        DropdownButtonFormField<EmployeeRole>(
+                          decoration: const InputDecoration(
+                            labelText: 'Role',
+                            border: OutlineInputBorder(),
+                            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          ),
+                          value: _selectedRole,
+                          items: EmployeeRole.values.map((role) {
+                            return DropdownMenuItem<EmployeeRole>(
+                              value: role,
+                              child: Text(role.value),
+                            );
+                          }).toList(),
+                          onChanged: (role) {
+                            if (role != null) {
+                              setState(() => _selectedRole = role);
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                keyboardType: TextInputType.number,
-                validator: (value) {
-                  if (value != null && value.trim().isNotEmpty) {
-                    final salary = double.tryParse(value);
-                    if (salary == null || salary < 0) {
-                      return 'employees.salary_invalid'.tr();
-                    }
-                  }
-                  return null;
-                },
+              ),
+
+              const SizedBox(height: 16),
+
+              // Actions
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(false),
+                    child: Text('employees.cancel'.tr()),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    onPressed: _saveEmployee,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF00C853),
+                    ),
+                    child: Text('employees.save'.tr()),
+                  ),
+                ],
               ),
             ],
           ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text('employees.cancel'.tr()),
-        ),
-        ElevatedButton(
-          onPressed: _saveEmployee,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF00C853),
-          ),
-          child: Text('employees.save'.tr()),
-        ),
-      ],
     );
   }
 }
 
 // Employee Details Bottom Sheet
 class EmployeeDetailsSheet extends StatelessWidget {
-  final Employee employee;
+  final StoreEmployee storeEmployee;
   final VoidCallback onDelete;
   final VoidCallback onEdit;
+  final VoidCallback onStatusChange;
 
   const EmployeeDetailsSheet({
     Key? key,
-    required this.employee,
+    required this.storeEmployee,
     required this.onDelete,
     required this.onEdit,
+    required this.onStatusChange,
   }) : super(key: key);
 
-  Future<void> _deleteEmployee(BuildContext context) async {
+  Future<void> _removeEmployeeFromStore(BuildContext context) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('employees.delete_employee'.tr()),
-        content: Text('employees.confirm_delete'.tr()),
+        title: Text('Remove Employee'),
+        content: Text('Are you sure you want to remove ${storeEmployee.displayName} from this store?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -516,7 +678,7 @@ class EmployeeDetailsSheet extends StatelessWidget {
             style: TextButton.styleFrom(
               foregroundColor: Colors.red,
             ),
-            child: const Text('Delete'),
+            child: const Text('Remove'),
           ),
         ],
       ),
@@ -524,17 +686,113 @@ class EmployeeDetailsSheet extends StatelessWidget {
 
     if (confirmed == true) {
       try {
-        await SupabaseService.deleteEmployee(employee.id!);
+        debugPrint('🗑️ Removing employee from store: ${storeEmployee.displayName} (ID: ${storeEmployee.employeeId})');
+        await SupabaseService.removeEmployeeFromStore(storeEmployee.id);
+        debugPrint('✅ Employee removed from store successfully: ${storeEmployee.displayName}');
         onDelete();
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Employee deleted successfully')),
+            const SnackBar(content: Text('Employee removed from store successfully')),
           );
         }
-      } catch (e) {
+      } catch (e, stackTrace) {
+        debugPrint('❌ Failed to remove employee from store: $e');
+        debugPrint('Stack trace: $stackTrace');
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Failed to delete employee: $e')),
+            SnackBar(content: Text('Failed to remove employee from store: $e')),
+          );
+        }
+      }
+    }
+  }
+
+  Future<void> _toggleEmployeeStatus(BuildContext context) async {
+    final isActive = storeEmployee.employee?.isActive ?? true;
+    final action = isActive ? 'deactivate' : 'reactivate';
+    final actionText = isActive ? 'deactivate' : 'reactivate';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('${actionText.capitalize()} Employee'),
+        content: Text('Are you sure you want to $action ${storeEmployee.displayName}?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text('employees.cancel'.tr()),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(
+              foregroundColor: isActive ? Colors.orange : Colors.green,
+            ),
+            child: Text(actionText.capitalize()),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      try {
+        if (isActive) {
+          await SupabaseService.deactivateEmployee(storeEmployee.employeeId);
+        } else {
+          await SupabaseService.reactivateEmployee(storeEmployee.employeeId);
+        }
+        onStatusChange();
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Employee ${action}d successfully')),
+          );
+        }
+      } catch (e, stackTrace) {
+        debugPrint('❌ Failed to $action employee: $e');
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Failed to $action employee: $e')),
+          );
+        }
+      }
+    }
+  }
+
+  Future<void> _permanentlyDeleteEmployee(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Permanently Delete Employee'),
+        content: Text('Are you sure you want to permanently delete ${storeEmployee.displayName}? This action cannot be undone and will remove them from all stores.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text('employees.cancel'.tr()),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(
+              foregroundColor: Colors.red,
+            ),
+            child: const Text('Delete Permanently'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      try {
+        await SupabaseService.permanentlyDeleteEmployee(storeEmployee.employeeId);
+        onDelete();
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Employee permanently deleted')),
+          );
+        }
+      } catch (e, stackTrace) {
+        debugPrint('❌ Failed to permanently delete employee: $e');
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Failed to permanently delete employee: $e')),
           );
         }
       }
@@ -575,35 +833,33 @@ class EmployeeDetailsSheet extends StatelessWidget {
             ),
             child: Column(
               children: [
-                _buildDetailRow('Name', employee.name),
+                _buildDetailRow('Name', storeEmployee.displayName),
                 const SizedBox(height: 12),
-                _buildDetailRow('Employee ID', employee.employeeId),
+                _buildDetailRow('Role', storeEmployee.role.value),
                 const SizedBox(height: 12),
-                if (employee.phone != null) ...[
-                  _buildDetailRow('Phone', employee.phone!),
+                if (storeEmployee.username != null && storeEmployee.username!.isNotEmpty) ...[
+                  _buildDetailRow('Username', storeEmployee.username),
                   const SizedBox(height: 12),
                 ],
-                if (employee.role != null) ...[
-                  _buildDetailRow('Role', employee.role!),
+                if (storeEmployee.phone != null) ...[
+                  _buildDetailRow('Phone', storeEmployee.phone ?? ''),
                   const SizedBox(height: 12),
                 ],
-                if (employee.salary != null) ...[
-                  _buildDetailRow('Salary', '${employee.salary!.toStringAsFixed(0)} TZS'),
-                  const SizedBox(height: 12),
-                ],
-                _buildDetailRow('Status', employee.isActive ? 'Active' : 'Inactive'),
+                _buildDetailRow('Employee ID', storeEmployee.employeeId),
+                const SizedBox(height: 12),
+                _buildDetailRow('Added', storeEmployee.createdAt.toString().split(' ')[0]),
               ],
             ),
           ),
           const SizedBox(height: 20),
-          // Action Buttons
+          // Action Buttons - First Row
           Row(
             children: [
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: onEdit,
                   icon: const Icon(Icons.edit),
-                  label: const Text('Edit'),
+                  label: const Text('Edit Role'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFF00C853),
                     side: const BorderSide(color: Color(0xFF00C853)),
@@ -613,11 +869,40 @@ class EmployeeDetailsSheet extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: ElevatedButton.icon(
-                  onPressed: () => _deleteEmployee(context),
-                  icon: const Icon(Icons.delete),
-                  label: const Text('Delete'),
+                  onPressed: () => _toggleEmployeeStatus(context),
+                  icon: Icon(storeEmployee.employee?.isActive ?? true ? Icons.pause : Icons.play_arrow),
+                  label: Text(storeEmployee.employee?.isActive ?? true ? 'Deactivate' : 'Reactivate'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.red,
+                    backgroundColor: storeEmployee.employee?.isActive ?? true ? Colors.orange : Colors.green,
+                    foregroundColor: Colors.white,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          // Action Buttons - Second Row
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _removeEmployeeFromStore(context),
+                  icon: const Icon(Icons.remove_circle),
+                  label: const Text('Remove from Store'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.red,
+                    side: const BorderSide(color: Colors.red),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () => _permanentlyDeleteEmployee(context),
+                  icon: const Icon(Icons.delete_forever),
+                  label: const Text('Delete Forever'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.red.shade900,
                     foregroundColor: Colors.white,
                   ),
                 ),
@@ -629,7 +914,7 @@ class EmployeeDetailsSheet extends StatelessWidget {
     );
   }
 
-  Widget _buildDetailRow(String label, String value) {
+  Widget _buildDetailRow(String label, String? value) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -645,7 +930,7 @@ class EmployeeDetailsSheet extends StatelessWidget {
         ),
         Expanded(
           child: Text(
-            value,
+            value ?? 'N/A',
             style: const TextStyle(
               fontWeight: FontWeight.w500,
             ),

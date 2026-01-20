@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:provider/provider.dart';
+import '../services/auth_service.dart';
 
 class EmployeeLoginPage extends StatefulWidget {
   const EmployeeLoginPage({Key? key}) : super(key: key);
@@ -11,6 +13,7 @@ class EmployeeLoginPage extends StatefulWidget {
 class _EmployeeLoginPageState extends State<EmployeeLoginPage> {
   final TextEditingController _employeeIdController = TextEditingController();
   final TextEditingController _pinController = TextEditingController();
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -19,12 +22,56 @@ class _EmployeeLoginPageState extends State<EmployeeLoginPage> {
     super.dispose();
   }
 
-  void _handleLogin() {
-    String employeeId = _employeeIdController.text;
-    String pin = _pinController.text;
+  Future<void> _handleLogin() async {
+    final username = _employeeIdController.text.trim();
+    final pin = _pinController.text.trim();
 
-    print('Employee ID: $employeeId');
-    print('PIN: $pin');
+    if (username.isEmpty || pin.isEmpty) {
+      debugPrint('❌ Employee login failed: Username or PIN is empty');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please enter both Username and PIN')),
+        );
+      }
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      debugPrint('🔐 Attempting employee login for username: $username');
+
+      final authService = Provider.of<AuthService>(context, listen: false);
+      final success = await authService.loginEmployee(username, pin);
+
+      if (success) {
+        if (mounted) {
+          // AuthService will handle navigation through AuthWrapper
+          Navigator.of(context).popUntil((route) => route.isFirst);
+        }
+      } else {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(authService.lastError ?? 'Login failed'),
+            ),
+          );
+        }
+      }
+    } catch (e, stackTrace) {
+      debugPrint('❌ Employee login error: $e');
+      debugPrint('Stack trace: $stackTrace');
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Login failed: ${e.toString()}')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 
   @override
@@ -151,23 +198,32 @@ class _EmployeeLoginPageState extends State<EmployeeLoginPage> {
                     width: 320,
                     height: 48,
                     child: ElevatedButton(
-                      onPressed: _handleLogin,
+                      onPressed: _isLoading ? null : _handleLogin,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF00C853),
+                        backgroundColor: _isLoading ? Colors.grey : const Color(0xFF00C853),
                         foregroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8),
                         ),
                       ),
-                      child: Text(
-                        'LOGIN',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1,
-                        ),
-                      ),
+                      child: _isLoading
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                              ),
+                            )
+                          : const Text(
+                              'LOGIN',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 1,
+                              ),
+                            ),
                     ),
                   ),
                 ],

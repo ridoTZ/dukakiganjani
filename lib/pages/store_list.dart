@@ -92,19 +92,6 @@ class _StoreListPageState extends State<StoreListPage> {
           ),
         ),
         centerTitle: true,
-        actions: [
-          IconButton(
-            icon: Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.2),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(Icons.add, color: Colors.white, size: 20),
-            ),
-            onPressed: () => _showAddStoreBottomSheet(),
-          ),
-        ],
       ),
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16),
@@ -161,6 +148,29 @@ class _StoreListPageState extends State<StoreListPage> {
                             return _buildStoreCard(store);
                           },
                         ),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () => _showAddStoreBottomSheet(),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF00C853),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  elevation: 2,
+                ),
+                child: Text(
+                  'store_list.add_store'.tr(),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
             ),
           ],
         ),
@@ -312,10 +322,10 @@ class _StoreListPageState extends State<StoreListPage> {
                 store.status == 'Active' ? Icons.visibility_off : Icons.visibility,
                 color: store.status == 'Active' ? Colors.orange : Colors.green,
               ),
-              title: const Text('Toggle Status'),
+              title: Text('store_list.toggle_status'.tr()),
               subtitle: Text(store.status == 'Active'
-                  ? 'Hide from customers'
-                  : 'Show to customers'),
+                  ? 'store_list.hide_from_customers'.tr()
+                  : 'store_list.show_to_customers'.tr()),
               onTap: () {
                 Navigator.of(context).pop();
                 _toggleStoreStatus(store);
@@ -324,7 +334,7 @@ class _StoreListPageState extends State<StoreListPage> {
             const Divider(),
             ListTile(
               leading: const Icon(Icons.edit, color: Color(0xFF00C853)),
-              title: const Text('Edit Store'),
+              title: Text('store_list.edit_store'.tr()),
               onTap: () {
                 Navigator.of(context).pop();
                 _showAddStoreBottomSheet(store: store);
@@ -332,7 +342,7 @@ class _StoreListPageState extends State<StoreListPage> {
             ),
             ListTile(
               leading: const Icon(Icons.delete, color: Colors.red),
-              title: const Text('Delete Store'),
+              title: Text('store_list.delete_store'.tr()),
               onTap: () {
                 Navigator.of(context).pop();
                 _showDeleteConfirmation(store);
@@ -348,12 +358,12 @@ class _StoreListPageState extends State<StoreListPage> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete Store'),
-        content: Text('Are you sure you want to delete "${store.name}"? This action cannot be undone.'),
+        title: Text('store_list.delete_store_title'.tr()),
+        content: Text('store_list.delete_store_confirm'.tr().replaceAll('{}', store.name)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
+            child: Text('store_list.cancel'.tr()),
           ),
           TextButton(
             onPressed: () {
@@ -361,7 +371,7 @@ class _StoreListPageState extends State<StoreListPage> {
               _deleteStore(store);
             },
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Delete'),
+            child: Text('store_list.delete_store'.tr()),
           ),
         ],
       ),
@@ -438,7 +448,7 @@ class _StoreListPageState extends State<StoreListPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  _editingStore != null ? 'Edit Store' : 'store_list.add_store'.tr(),
+                                  _editingStore != null ? 'store_list.edit_store'.tr() : 'store_list.add_store'.tr(),
                                   style: const TextStyle(
                                     fontSize: 20,
                                     fontWeight: FontWeight.w600,
@@ -446,7 +456,7 @@ class _StoreListPageState extends State<StoreListPage> {
                                   ),
                                 ),
                                 Text(
-                                  _editingStore != null ? 'Update your store information' : 'store_list.add_store_desc'.tr(),
+                                  _editingStore != null ? 'store_list.update_store_desc'.tr() : 'store_list.add_store_desc'.tr(),
                                   style: TextStyle(
                                     fontSize: 14,
                                     color: Colors.grey.shade600,
@@ -733,7 +743,7 @@ class _StoreListPageState extends State<StoreListPage> {
                 valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
               ),
             )
-          : Text(_editingStore != null ? 'Update Store' : 'store_list.add_store_button'.tr()),
+          : Text(_editingStore != null ? 'store_list.update_store_button'.tr() : 'store_list.add_store_button'.tr()),
                             ),
                           ),
                         ],

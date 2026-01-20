@@ -123,7 +123,7 @@ class _ReportsPageState extends State<ReportsPage> with SingleTickerProviderStat
         elevation: 0,
         surfaceTintColor: Colors.white,
         title: Text(
-          'Reports',
+          'Ripoti',
           style: const TextStyle(
             color: Color(0xFF1A1A1A),
             fontSize: 18,
@@ -137,8 +137,8 @@ class _ReportsPageState extends State<ReportsPage> with SingleTickerProviderStat
         bottom: TabBar(
           controller: _tabController,
           tabs: const [
-            Tab(text: 'Sales'),
-            Tab(text: 'Inventory'),
+            Tab(text: 'Mauzo'),
+            Tab(text: 'Mzigo'),
           ],
           labelColor: const Color(0xFF00C853),
           unselectedLabelColor: Colors.grey.shade600,
@@ -182,16 +182,16 @@ class _ReportsPageState extends State<ReportsPage> with SingleTickerProviderStat
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    _buildFilterChip('Today', 'today'),
+                    _buildFilterChip('Leo', 'today'),
                     const SizedBox(width: 8),
-                    _buildFilterChip('This Week', 'week'),
+                    _buildFilterChip('Wiki Hii', 'week'),
                     const SizedBox(width: 8),
-                    _buildFilterChip('This Month', 'month'),
+                    _buildFilterChip('Mwezi Huu', 'month'),
                     const SizedBox(width: 8),
                     ElevatedButton.icon(
                       onPressed: _pickDateRange,
                       icon: const Icon(Icons.date_range, size: 16),
-                      label: const Text('Custom'),
+                      label: const Text('Maalum'),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _selectedFilter == 'custom'
                             ? const Color(0xFF00C853)
@@ -220,7 +220,7 @@ class _ReportsPageState extends State<ReportsPage> with SingleTickerProviderStat
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Sales Overview',
+                    'Muhtasari wa Mauzo',
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
@@ -230,7 +230,7 @@ class _ReportsPageState extends State<ReportsPage> with SingleTickerProviderStat
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        '$totalSales sales',
+                        '$totalSales mauzo',
                         style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w500,
@@ -238,7 +238,7 @@ class _ReportsPageState extends State<ReportsPage> with SingleTickerProviderStat
                         ),
                       ),
                       Text(
-                        'Net Profit: ${netProfit.toStringAsFixed(0)} TZS',
+                        'Faida: ${netProfit.toStringAsFixed(0)} TZS',
                         style: const TextStyle(
                           fontSize: 12,
                           color: Colors.grey,
@@ -253,7 +253,7 @@ class _ReportsPageState extends State<ReportsPage> with SingleTickerProviderStat
                 children: [
                   Expanded(
                     child: _buildMetricCard(
-                      'Revenue',
+                      'Mapato',
                       '${totalRevenue.toStringAsFixed(0)} TZS',
                       Icons.attach_money,
                     ),
@@ -261,7 +261,7 @@ class _ReportsPageState extends State<ReportsPage> with SingleTickerProviderStat
                   const SizedBox(width: 12),
                   Expanded(
                     child: _buildMetricCard(
-                      'Cash Sales',
+                      'Mauzo ya Fedha',
                       '${_salesReport!['cash_sales']}',
                       Icons.money,
                       color: Colors.green,
@@ -274,7 +274,7 @@ class _ReportsPageState extends State<ReportsPage> with SingleTickerProviderStat
                 children: [
                   Expanded(
                     child: _buildMetricCard(
-                      'Credit Sales',
+                      'Mikopo',
                       '${_salesReport!['credit_sales']}',
                       Icons.credit_card,
                       color: Colors.blue,
@@ -283,7 +283,7 @@ class _ReportsPageState extends State<ReportsPage> with SingleTickerProviderStat
                   const SizedBox(width: 12),
                   Expanded(
                     child: _buildMetricCard(
-                      'Profit',
+                      'Faida',
                       '${totalProfit.toStringAsFixed(0)} TZS',
                       Icons.trending_up,
                       color: Colors.purple,
@@ -307,7 +307,7 @@ class _ReportsPageState extends State<ReportsPage> with SingleTickerProviderStat
                 Padding(
                   padding: const EdgeInsets.all(16),
                   child: Text(
-                    'Recent Transactions',
+                    'Historia ya Mauzo',
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
@@ -318,7 +318,7 @@ class _ReportsPageState extends State<ReportsPage> with SingleTickerProviderStat
                   child: sales.isEmpty
                       ? Center(
                           child: Text(
-                            'No transactions found',
+                            'Hakuna mauzo yaliyopatikana',
                             style: TextStyle(color: Colors.grey.shade500),
                           ),
                         )
@@ -360,7 +360,7 @@ class _ReportsPageState extends State<ReportsPage> with SingleTickerProviderStat
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Inventory Summary',
+                'Taarifa za Mzigo',
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
@@ -371,7 +371,7 @@ class _ReportsPageState extends State<ReportsPage> with SingleTickerProviderStat
                 children: [
                   Expanded(
                     child: _buildMetricCard(
-                      'In Stock',
+                      'Zipo',
                       '${inStock.length}',
                       Icons.inventory,
                       color: Colors.green,
@@ -380,7 +380,7 @@ class _ReportsPageState extends State<ReportsPage> with SingleTickerProviderStat
                   const SizedBox(width: 12),
                   Expanded(
                     child: _buildMetricCard(
-                      'Low Stock',
+                      'Chache',
                       '${lowStock.length}',
                       Icons.warning,
                       color: Colors.orange,
@@ -389,7 +389,7 @@ class _ReportsPageState extends State<ReportsPage> with SingleTickerProviderStat
                   const SizedBox(width: 12),
                   Expanded(
                     child: _buildMetricCard(
-                      'Out of Stock',
+                      'Zimeisha',
                       '${outOfStock.length}',
                       Icons.error,
                       color: Colors.red,
@@ -416,7 +416,7 @@ class _ReportsPageState extends State<ReportsPage> with SingleTickerProviderStat
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'All Products',
+                        'Bidhaa Zote',
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
@@ -429,7 +429,7 @@ class _ReportsPageState extends State<ReportsPage> with SingleTickerProviderStat
                           ),
                         ),
                         child: Text(
-                          'See All',
+                          'Angalia Zote',
                           style: const TextStyle(
                             color: Color(0xFF00C853),
                             fontWeight: FontWeight.w500,
@@ -443,7 +443,7 @@ class _ReportsPageState extends State<ReportsPage> with SingleTickerProviderStat
                   child: _inventoryReport.isEmpty
                       ? Center(
                           child: Text(
-                            'No products found',
+                            'Hakuna bidhaa zilizopatikana',
                             style: TextStyle(color: Colors.grey.shade500),
                           ),
                         )
@@ -550,7 +550,7 @@ class _ReportsPageState extends State<ReportsPage> with SingleTickerProviderStat
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  sale.customerName ?? 'Walk-in Customer',
+                  sale.customerName ?? 'Mteja wa Kawaida',
                   style: const TextStyle(
                     fontWeight: FontWeight.w500,
                   ),
@@ -558,7 +558,7 @@ class _ReportsPageState extends State<ReportsPage> with SingleTickerProviderStat
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
-                  '${sale.items.length} item${sale.items.length == 1 ? '' : 's'}',
+                  '${sale.items.length} bidhaa${sale.items.length == 1 ? '' : 's'}',
                   style: TextStyle(
                     fontSize: 12,
                     color: Colors.grey.shade600,
@@ -599,13 +599,13 @@ class _ReportsPageState extends State<ReportsPage> with SingleTickerProviderStat
 
     if (quantity == 0) {
       statusColor = Colors.red;
-      statusText = 'Out of Stock';
+      statusText = 'Zimeisha';
     } else if (quantity <= lowStockAlert) {
       statusColor = Colors.orange;
-      statusText = 'Low Stock';
+      statusText = 'Chache';
     } else {
       statusColor = Colors.green;
-      statusText = 'In Stock';
+      statusText = 'Zipo';
     }
 
     return Padding(
@@ -650,7 +650,7 @@ class _ReportsPageState extends State<ReportsPage> with SingleTickerProviderStat
             ),
           ),
           Text(
-            'Qty: $quantity',
+            'Idadi: $quantity',
             style: const TextStyle(
               fontWeight: FontWeight.w600,
             ),
@@ -682,9 +682,9 @@ class _ReportsPageState extends State<ReportsPage> with SingleTickerProviderStat
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    'Transaction Details',
-                    style: TextStyle(
+                  Text(
+                    'Maelezo ya Muamala',
+                    style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w600,
                     ),
@@ -705,22 +705,22 @@ class _ReportsPageState extends State<ReportsPage> with SingleTickerProviderStat
                 ),
                 child: Column(
                   children: [
-                    _buildDetailRow('Transaction ID', sale.id ?? 'N/A'),
+                    _buildDetailRow('Nambari ya Muamala', sale.id ?? 'N/A'),
                     const SizedBox(height: 8),
-                    _buildDetailRow('Customer', sale.customerName ?? 'Walk-in Customer'),
+                    _buildDetailRow('Mteja', sale.customerName ?? 'Mteja wa Kawaida'),
                     const SizedBox(height: 8),
-                    _buildDetailRow('Payment Method', sale.paymentMethod.toString().split('.').last.toUpperCase()),
+                    _buildDetailRow('Njia ya Kulipa', sale.paymentMethod.toString().split('.').last.toUpperCase()),
                     const SizedBox(height: 8),
-                    _buildDetailRow('Date', _formatDateTime(sale.createdAt)),
+                    _buildDetailRow('Tarehe', _formatDateTime(sale.createdAt)),
                     const SizedBox(height: 8),
-                    _buildDetailRow('Total Amount', '${sale.totalAmount.toStringAsFixed(0)} TZS'),
+                    _buildDetailRow('Jumla ya Kiasi', '${sale.totalAmount.toStringAsFixed(0)} TZS'),
                   ],
                 ),
               ),
               const SizedBox(height: 20),
-              const Text(
-                'Items',
-                style: TextStyle(
+              Text(
+                'Bidhaa',
+                style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
                 ),

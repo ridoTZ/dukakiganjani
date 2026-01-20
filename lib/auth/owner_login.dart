@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
-import '../services/supabase_service.dart';
+import 'package:provider/provider.dart';
+import '../services/auth_service.dart';
 
 class OwnerLoginPage extends StatefulWidget {
   const OwnerLoginPage({Key? key}) : super(key: key);
@@ -37,20 +38,20 @@ class _OwnerLoginPageState extends State<OwnerLoginPage> {
     setState(() => _isLoading = true);
 
     try {
-      final response = await SupabaseService.loginOwner(
-        phone: phone,
-        pin: pin,
-      );
+      final authService = Provider.of<AuthService>(context, listen: false);
+      final success = await authService.loginOwner(phone, pin);
 
-      if (response.user != null) {
+      if (success) {
         if (mounted) {
-          Navigator.of(context).pushReplacementNamed('/store_list');
+          // AuthService will handle navigation through AuthWrapper
+          // Just close this screen
+          Navigator.of(context).popUntil((route) => route.isFirst);
         }
       } else {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Login failed'),
+              content: Text(authService.lastError ?? 'Login failed'),
               backgroundColor: Colors.red,
             ),
           );
@@ -277,7 +278,7 @@ class _OwnerLoginPageState extends State<OwnerLoginPage> {
                   ],
                 ),
                 const SizedBox(height: 40),
-                
+
                 // Login Button
                 SizedBox(
                   width: double.infinity,
@@ -328,6 +329,33 @@ class _OwnerLoginPageState extends State<OwnerLoginPage> {
                       children: [
                         TextSpan(
                           text: ' ${'owner_login.register_here'.tr()}',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: Color(0xFF00C853),
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                
+                // Employee Login Link
+                GestureDetector(
+                  onTap: () {
+                    Navigator.pushNamed(context, '/employee_login');
+                  },
+                  child: RichText(
+                    text: TextSpan(
+                      text: 'owner_login.employee_login_text'.tr(),
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: Colors.grey[700],
+                      ),
+                      children: [
+                        TextSpan(
+                          text: ' ${'owner_login.employee_login_link'.tr()}',
                           style: const TextStyle(
                             fontSize: 14,
                             color: Color(0xFF00C853),

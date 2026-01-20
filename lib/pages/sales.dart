@@ -3,14 +3,376 @@ import 'package:easy_localization/easy_localization.dart';
 import '../model/store.dart';
 import '../model/product.dart';
 import '../model/sales.dart';
+import '../model/employees.dart';
 import '../services/supabase_service.dart';
+
+// Employee Sales History Page - Shows sales made by a specific employee
+class EmployeeSalesHistoryPage extends StatefulWidget {
+  final Store store;
+  final Employee employee;
+
+  const EmployeeSalesHistoryPage({
+    Key? key,
+    required this.store,
+    required this.employee,
+  }) : super(key: key);
+
+  @override
+  State<EmployeeSalesHistoryPage> createState() => _EmployeeSalesHistoryPageState();
+}
+
+class _EmployeeSalesHistoryPageState extends State<EmployeeSalesHistoryPage> {
+  bool _isLoading = true;
+  List<Sale> _sales = [];
+  List<Sale> _filteredSales = [];
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadEmployeeSales();
+    _searchController.addListener(_onSearchChanged);
+  }
+
+  Future<void> _loadEmployeeSales() async {
+    try {
+      // Get recent sales and filter by this employee
+      final allSales = await SupabaseService.getRecentSales(widget.store.id, limit: 100);
+      final employeeSales = allSales.where((sale) => sale.soldBy == widget.employee.id).toList();
+
+      setState(() {
+        _sales = employeeSales;
+        _filteredSales = employeeSales;
+        _isLoading = false;
+      });
+    } catch (e) {
+      setState(() => _isLoading = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error loading sales: $e')),
+        );
+      }
+    }
+  }
+
+  void _onSearchChanged() {
+    final searchTerm = _searchController.text.toLowerCase();
+    setState(() {
+      _filteredSales = _sales.where((sale) {
+        return (sale.customerName?.toLowerCase().contains(searchTerm) ?? false) ||
+            (sale.customerPhone?.contains(searchTerm) ?? false) ||
+            (sale.id?.toLowerCase().contains(searchTerm) ?? false);
+      }).toList();
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFFAFAFA),
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        surfaceTintColor: Colors.white,
+        title: const Text(
+          'My Sales History',
+          style: TextStyle(
+            color: Color(0xFF1A1A1A),
+            fontSize: 18,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Color(0xFF1A1A1A), size: 22),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : SafeArea(
+              child: Column(
+                children: [
+                  // Search Bar
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: TextField(
+                      controller: _searchController,
+                      decoration: InputDecoration(
+                        hintText: 'Search by customer name, phone, or sale ID',
+                        hintStyle: TextStyle(color: Colors.grey.shade400),
+                        prefixIcon: Icon(Icons.search, color: Colors.grey.shade400, size: 20),
+                        suffixIcon: _searchController.text.isNotEmpty
+                            ? IconButton(
+                                icon: Icon(Icons.clear, color: Colors.grey.shade400, size: 20),
+                                onPressed: () {
+                                  _searchController.clear();
+                                },
+                              )
+                            : null,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(color: Colors.grey.shade300),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(color: Colors.grey.shade300),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: Color(0xFF00C853)),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        filled: true,
+                        fillColor: Colors.white,
+                      ),
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                  ),
+
+                  // Sales Summary
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.grey.shade200),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          _buildSummaryItem('Total Sales', _sales.length.toString()),
+                          _buildSummaryItem('Total Revenue', '${_calculateTotalRevenue().toStringAsFixed(0)} TZS'),
+                          _buildSummaryItem('Cash Sales', _countCashSales().toString()),
+                          _buildSummaryItem('Credit Sales', _countCreditSales().toString()),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  // Sales List
+                  Expanded(
+                    child: _filteredSales.isEmpty
+                        ? _buildEmptySales()
+                        : ListView.separated(
+                            padding: const EdgeInsets.all(16),
+                            itemCount: _filteredSales.length,
+                            separatorBuilder: (context, index) => const SizedBox(height: 12),
+                            itemBuilder: (context, index) {
+                              final sale = _filteredSales[index];
+                              return _buildSaleCard(sale);
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
+
+  Widget _buildSummaryItem(String label, String value) {
+    return Column(
+      children: [
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF00C853),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            color: Colors.grey.shade600,
+            fontWeight: FontWeight.w500,
+          ),
+          textAlign: TextAlign.center,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEmptySales() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.receipt_long,
+            size: 64,
+            color: Colors.grey.shade300,
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'No sales found',
+            style: TextStyle(
+              fontSize: 16,
+              color: Colors.grey.shade600,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Your sales will appear here',
+            style: TextStyle(
+              fontSize: 14,
+              color: Colors.grey.shade400,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSaleCard(Sale sale) {
+    final paymentMethodColor = sale.paymentMethod == PaymentMethod.cash
+        ? Colors.green.shade600
+        : Colors.orange.shade600;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Sale #${sale.id?.substring(0, 8) ?? ''}',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: paymentMethodColor.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  sale.paymentMethod.toString().split('.').last.toUpperCase(),
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: paymentMethodColor,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${sale.totalAmount.toStringAsFixed(0)} TZS',
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF00C853),
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (sale.customerName != null) ...[
+            Text(
+              'Customer: ${sale.customerName}',
+              style: TextStyle(
+                fontSize: 14,
+                color: Colors.grey.shade600,
+              ),
+            ),
+            const SizedBox(height: 4),
+          ],
+          Text(
+            'Date: ${sale.createdAt != null ? _formatDate(sale.createdAt!) : ''}',
+            style: TextStyle(
+              fontSize: 12,
+              color: Colors.grey.shade500,
+            ),
+          ),
+          if (sale.items.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const Text(
+              'Items:',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: 4),
+            ...sale.items.take(3).map((item) => Padding(
+              padding: const EdgeInsets.only(left: 8, bottom: 2),
+              child: Text(
+                '${item.quantity}x ${item.productName}',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.grey.shade600,
+                ),
+              ),
+            )),
+            if (sale.items.length > 3)
+              Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: Text(
+                  '+${sale.items.length - 3} more items',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.grey.shade500,
+                  ),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  double _calculateTotalRevenue() {
+    return _sales.fold(0, (sum, sale) => sum + sale.totalAmount);
+  }
+
+  int _countCashSales() {
+    return _sales.where((sale) => sale.paymentMethod == PaymentMethod.cash).length;
+  }
+
+  int _countCreditSales() {
+    return _sales.where((sale) => sale.paymentMethod == PaymentMethod.credit).length;
+  }
+
+  String _formatDate(DateTime date) {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+    return '${date.day} ${months[date.month - 1]} ${date.year}, ${date.hour}:${date.minute.toString().padLeft(2, '0')}';
+  }
+}
 
 class SalesPage extends StatefulWidget {
   final Store store;
+  final String? employeeId; // Optional: if provided, shows only this employee's sales
 
   const SalesPage({
     Key? key,
     required this.store,
+    this.employeeId,
   }) : super(key: key);
 
   @override
@@ -102,7 +464,7 @@ class _SalesPageState extends State<SalesPage> {
   void _processSale() async {
     if (_cartItems.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please add items to cart')),
+        SnackBar(content: Text('sales.cart_empty'.tr())),
       );
       return;
     }
@@ -110,7 +472,7 @@ class _SalesPageState extends State<SalesPage> {
     if (_paymentMethod == PaymentMethod.credit &&
         (_customerNameController.text.isEmpty || _customerPhoneController.text.isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Customer details required for credit sales')),
+        SnackBar(content: Text('sales.customer_required'.tr())),
       );
       return;
     }
@@ -131,7 +493,7 @@ class _SalesPageState extends State<SalesPage> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Sale processed successfully! Total: ${_total.toStringAsFixed(0)} TZS')),
+          SnackBar(content: Text('sales.sale_success'.tr(args: [_total.toStringAsFixed(0)]))),
         );
       }
 
@@ -197,11 +559,25 @@ class _SalesPageState extends State<SalesPage> {
           onPressed: () => Navigator.of(context).pop(),
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.add_circle_outline, color: Color(0xFF1A1A1A), size: 24),
-            onPressed: _showProductSelectionSheet,
+          Container(
+            margin: const EdgeInsets.only(right: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFF00C853),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: InkWell(
+              onTap: _showProductSelectionSheet,
+              child: Text(
+                'chagua bidhaa',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
           ),
-          const SizedBox(width: 8),
         ],
       ),
       body: _isLoading
@@ -244,7 +620,7 @@ class _SalesPageState extends State<SalesPage> {
           ),
           const SizedBox(height: 16),
           Text(
-            'Cart is empty',
+            'sales.cart_empty_message'.tr(),
             style: TextStyle(
               fontSize: 16,
               color: Colors.grey.shade600,
@@ -252,7 +628,7 @@ class _SalesPageState extends State<SalesPage> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Tap + to add products',
+            'sales.tap_to_add'.tr(),
             style: TextStyle(
               fontSize: 14,
               color: Colors.grey.shade400,
@@ -457,7 +833,7 @@ class _SalesPageState extends State<SalesPage> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Total',
+                      'sales.total'.tr(),
                       style: TextStyle(
                         fontSize: 14,
                         color: Colors.grey.shade700,
@@ -517,7 +893,7 @@ class _SalesPageState extends State<SalesPage> {
 
   Widget _buildPaymentMethodButton(PaymentMethod method) {
     final isSelected = _paymentMethod == method;
-    final methodName = method == PaymentMethod.cash ? 'Cash' : 'Credit';
+    final methodKey = method == PaymentMethod.cash ? 'sales.cash' : 'sales.credit';
 
     return InkWell(
       onTap: () => setState(() => _paymentMethod = method),
@@ -528,7 +904,7 @@ class _SalesPageState extends State<SalesPage> {
           borderRadius: BorderRadius.circular(8),
         ),
         child: Text(
-          methodName,
+          methodKey.tr(),
           textAlign: TextAlign.center,
           style: TextStyle(
             color: isSelected ? Colors.white : const Color(0xFF1A1A1A),
@@ -613,10 +989,10 @@ class _ProductSelectionSheetState extends State<_ProductSelectionSheet> {
                   children: [
                     Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            'Select Product',
-                            style: TextStyle(
+                            'sales.select_product'.tr(),
+                            style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w500,
                             ),
@@ -634,7 +1010,7 @@ class _ProductSelectionSheetState extends State<_ProductSelectionSheet> {
                     TextField(
                       controller: widget.searchController,
                       decoration: InputDecoration(
-                        hintText: 'Search products...',
+                        hintText: 'sales.search_products'.tr(),
                         hintStyle: TextStyle(color: Colors.grey.shade400),
                         prefixIcon: Icon(Icons.search, color: Colors.grey.shade400, size: 20),
                         suffixIcon: widget.searchController.text.isNotEmpty
@@ -686,7 +1062,7 @@ class _ProductSelectionSheetState extends State<_ProductSelectionSheet> {
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              'No products found',
+                              'sales.no_products_found'.tr(),
                               style: TextStyle(
                                 fontSize: 14,
                                 color: Colors.grey.shade600,
@@ -772,7 +1148,7 @@ class _ProductSelectionSheetState extends State<_ProductSelectionSheet> {
                   Row(
                     children: [
                       Text(
-                        'Stock: ${product.quantity ?? 0}',
+                        'sales.stock_label'.tr(args: ['${product.quantity ?? 0}']),
                         style: TextStyle(
                           fontSize: 12,
                           color: Colors.grey.shade600,

@@ -1,13 +1,15 @@
 import 'dart:io';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../model/store.dart';
-import '../model/category.dart';
+import '../model/category.dart' as model_category;
+import '../model/category.dart' show SubCategory;
 import '../model/product.dart';
 import '../model/sales.dart';
 import '../model/expenses.dart';
 import '../model/debt.dart';
 import '../model/customer_credit.dart';
 import '../model/employees.dart';
+
 
 class SupabaseService {
   static final SupabaseClient _client = Supabase.instance.client;
@@ -76,6 +78,8 @@ class SupabaseService {
 
     return (response as List).map((json) => Store.fromJson(json)).toList();
   }
+
+
 
   static Future<Store> addStore({
     required String name,
@@ -183,7 +187,7 @@ class SupabaseService {
   }
 
   // Category CRUD operations
-  static Future<List<Category>> getCategoriesForStore(String storeId) async {
+  static Future<List<model_category.Category>> getCategoriesForStore(String storeId) async {
     final user = _client.auth.currentUser;
     if (user == null) {
       throw Exception('User not authenticated');
@@ -197,10 +201,10 @@ class SupabaseService {
         .order('sort_order', ascending: true)
         .order('created_at', ascending: false);
 
-    return (response as List).map((json) => Category.fromJson(json)).toList();
+    return (response as List).map((json) => model_category.Category.fromJson(json)).toList();
   }
 
-  static Future<Category> addCategory({
+  static Future<model_category.Category> addCategory({
     required String storeId,
     required String name,
     String? description,
@@ -224,10 +228,10 @@ class SupabaseService {
         .select()
         .single();
 
-    return Category.fromJson(response);
+    return model_category.Category.fromJson(response);
   }
 
-  static Future<Category> updateCategory({
+  static Future<model_category.Category> updateCategory({
     required String categoryId,
     required String name,
     String? description,
@@ -254,7 +258,7 @@ class SupabaseService {
         .select()
         .single();
 
-    return Category.fromJson(response);
+    return model_category.Category.fromJson(response);
   }
 
   static Future<void> deleteCategory(String categoryId) async {
@@ -1290,63 +1294,106 @@ class SupabaseService {
   }
 
   // Employee methods
-  static Future<List<Employee>> getEmployeesForStore(String storeId) async {
+  static Future<List<StoreEmployee>> getEmployeesForStore(String storeId) async {
     final user = _client.auth.currentUser;
     if (user == null) {
       throw Exception('User not authenticated');
     }
 
     final response = await _client
-        .from('employees')
-        .select()
+        .from('store_employees')
+        .select('*, employees(*)')
         .eq('store_id', storeId)
-        .eq('is_active', true)
         .order('created_at', ascending: false);
 
-    return (response as List).map((json) => Employee.fromJson(json)).toList();
+    return (response as List).map((json) => StoreEmployee.fromJson(json)).toList();
   }
 
-  static Future<Employee> addEmployee({
-    required String storeId,
-    required String employeeId,
-    required String name,
+  static Future<Employee> createEmployee({
+    required String fullName,
+    required String username,
     String? phone,
     required String pin,
-    String? role,
-    double? salary,
   }) async {
     final user = _client.auth.currentUser;
     if (user == null) {
       throw Exception('User not authenticated');
     }
 
-    final employeeData = {
+    // Create fake email using username
+    final fakeEmail = '$username@dukakiganjani.com';
+
+    // Create password using PIN
+    final password = '$pin@dukakiganjani';
+
+    // Register with Supabase Auth
+    final authResponse = await _client.auth.signUp(
+      email: fakeEmail,
+      password: password,
+    );
+
+    if (authResponse.user != null) {
+      // Insert into employees table
+      final employeeData = {
+        'id': authResponse.user!.id,
+        'full_name': fullName,
+        'username': username,
+        'phone': phone,
+        'is_active': true,
+      };
+
+      final response = await _client
+          .from('employees')
+          .insert(employeeData)
+          .select()
+          .single();
+
+      return Employee.fromJson(response);
+    } else {
+      throw Exception('Failed to create employee authentication');
+    }
+  }
+
+  static Future<StoreEmployee> addEmployeeToStore({
+    required String storeId,
+    required String employeeId,
+    required EmployeeRole role,
+  }) async {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      throw Exception('User not authenticated');
+    }
+
+    // Check if employee already exists in store
+    final existingResponse = await _client
+        .from('store_employees')
+        .select()
+        .eq('store_id', storeId)
+        .eq('employee_id', employeeId)
+        .maybeSingle();
+
+    if (existingResponse != null) {
+      throw Exception('Employee is already assigned to this store');
+    }
+
+    final storeEmployeeData = {
       'store_id': storeId,
       'employee_id': employeeId,
-      'name': name,
-      'phone': phone,
-      'pin': pin,
-      'role': role,
-      'salary': salary,
+      'role': role.value,
     };
 
     final response = await _client
-        .from('employees')
-        .insert(employeeData)
-        .select()
+        .from('store_employees')
+        .insert(storeEmployeeData)
+        .select('*, employees(*)')
         .single();
 
-    return Employee.fromJson(response);
+    return StoreEmployee.fromJson(response);
   }
 
-  static Future<Employee> updateEmployee({
-    required String employeeId,
-    String? name,
-    String? phone,
-    String? pin,
-    String? role,
-    double? salary,
-    bool? isActive,
+  static Future<StoreEmployee> updateStoreEmployee({
+    required String storeEmployeeId,
+    required EmployeeRole role,
   }) async {
     final user = _client.auth.currentUser;
     if (user == null) {
@@ -1354,14 +1401,46 @@ class SupabaseService {
     }
 
     final updateData = {
-      if (name != null) 'name': name,
-      'phone': phone,
-      'pin': pin,
-      if (role != null) 'role': role,
-      if (salary != null) 'salary': salary,
-      if (isActive != null) 'is_active': isActive,
-      'updated_at': DateTime.now().toIso8601String(),
+      'role': role.value,
     };
+
+    final response = await _client
+        .from('store_employees')
+        .update(updateData)
+        .eq('id', storeEmployeeId)
+        .select('*, employees(*)')
+        .single();
+
+    return StoreEmployee.fromJson(response);
+  }
+
+  static Future<void> removeEmployeeFromStore(String storeEmployeeId) async {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      throw Exception('User not authenticated');
+    }
+
+    await _client
+        .from('store_employees')
+        .delete()
+        .eq('id', storeEmployeeId);
+  }
+
+  static Future<Employee> updateEmployee({
+    required String employeeId,
+    String? fullName,
+    String? phone,
+    bool? isActive,
+  }) async {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      throw Exception('User not authenticated');
+    }
+
+    final updateData = <String, dynamic>{};
+    if (fullName != null) updateData['full_name'] = fullName;
+    if (phone != null) updateData['phone'] = phone;
+    if (isActive != null) updateData['is_active'] = isActive;
 
     final response = await _client
         .from('employees')
@@ -1379,27 +1458,134 @@ class SupabaseService {
       throw Exception('User not authenticated');
     }
 
+    // Remove from all stores first
+    await _client
+        .from('store_employees')
+        .delete()
+        .eq('employee_id', employeeId);
+
+    // Then delete the employee record
     await _client
         .from('employees')
         .delete()
         .eq('id', employeeId);
   }
 
-  static Future<Employee?> authenticateEmployee({
-    required String employeeId,
-    required String pin,
-    required String storeId,
-  }) async {
-    final response = await _client
+  static Future<Employee> deactivateEmployee(String employeeId) async {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      throw Exception('User not authenticated');
+    }
+
+    return await updateEmployee(
+      employeeId: employeeId,
+      isActive: false,
+    );
+  }
+
+  static Future<Employee> reactivateEmployee(String employeeId) async {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      throw Exception('User not authenticated');
+    }
+
+    return await updateEmployee(
+      employeeId: employeeId,
+      isActive: true,
+    );
+  }
+
+  static Future<void> permanentlyDeleteEmployee(String employeeId) async {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      throw Exception('User not authenticated');
+    }
+
+    // First remove from all stores
+    await _client
+        .from('store_employees')
+        .delete()
+        .eq('employee_id', employeeId);
+
+    // Delete the employee record
+    await _client
         .from('employees')
-        .select()
-        .eq('employee_id', employeeId)
-        .eq('pin', pin)
-        .eq('store_id', storeId)
-        .eq('is_active', true)
+        .delete()
+        .eq('id', employeeId);
+
+    // Note: In a production environment, you would also delete the Supabase Auth user
+    // However, this requires admin privileges and should be handled carefully
+    // For now, we'll just mark them as inactive in the database
+    // The auth user will remain but won't be able to access the system
+  }
+
+  static Future<Employee?> authenticateEmployee({
+    required String username,
+    required String pin,
+  }) async {
+    // Create fake email using username
+    final fakeEmail = '$username@dukakiganjani.com';
+
+    // Create password using PIN
+    final password = '$pin@dukakiganjani';
+
+    // Login with Supabase Auth
+    final authResponse = await _client.auth.signInWithPassword(
+      email: fakeEmail,
+      password: password,
+    );
+
+    if (authResponse.user != null) {
+      // Get employee record and check if active
+      final employeeResponse = await _client
+          .from('employees')
+          .select()
+          .eq('id', authResponse.user!.id)
+          .maybeSingle();
+
+      if (employeeResponse != null) {
+        final employee = Employee.fromJson(employeeResponse);
+        // Check if employee is active
+        if (employee.isActive) {
+          return employee;
+        } else {
+          throw Exception('Employee account is deactivated');
+        }
+      } else {
+        throw Exception('Employee record not found');
+      }
+    } else {
+      throw Exception('Invalid credentials');
+    }
+  }
+
+  static Future<List<Store>> getEmployeeStores(String employeeId) async {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      throw Exception('User not authenticated');
+    }
+
+    // First check if employee is active
+    final employeeResponse = await _client
+        .from('employees')
+        .select('is_active')
+        .eq('id', employeeId)
         .maybeSingle();
 
-    if (response == null) return null;
-    return Employee.fromJson(response);
+    if (employeeResponse == null || employeeResponse['is_active'] != true) {
+      return []; // Return empty list if employee is not active
+    }
+
+    // Get all stores where the employee is assigned
+    final response = await _client
+        .from('store_employees')
+        .select('*, stores(*)')
+        .eq('employee_id', employeeId);
+
+    return (response as List).map((json) {
+      return Store.fromJson(json['stores']);
+    }).toList();
   }
+
+
 }
