@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../model/product.dart';
 import '../services/supabase_service.dart';
+import '../widgets/debug_media_widget.dart';
 import 'product_details.dart';
 
 class ProductViewPage extends StatefulWidget {
@@ -164,19 +165,22 @@ class _ProductViewPageState extends State<ProductViewPage> {
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(12),
-                          child: media.mediaType == 'image'
-                              ? CachedNetworkImage(
-                                  imageUrl: media.mediaUrl,
-                                  fit: BoxFit.cover,
-                                  placeholder: (context, url) => const Center(
+                        child: media.mediaType == 'image'
+                            ? Image.network(
+                                media.mediaUrl,
+                                fit: BoxFit.cover,
+                                loadingBuilder: (context, child, loadingProgress) {
+                                  if (loadingProgress == null) return child;
+                                  return const Center(
                                     child: CircularProgressIndicator(),
-                                  ),
-                                  errorWidget: (context, url, error) => const Icon(
-                                    Icons.image_not_supported,
-                                    color: Colors.grey,
-                                    size: 48,
-                                  ),
-                                )
+                                  );
+                                },
+                                errorBuilder: (context, error, stackTrace) => const Icon(
+                                  Icons.image_not_supported,
+                                  color: Colors.grey,
+                                  size: 48,
+                                ),
+                              )
                               : const Icon(
                                   Icons.video_file,
                                   color: Colors.grey,
@@ -221,34 +225,34 @@ class _ProductViewPageState extends State<ProductViewPage> {
               // Stock Status and Price
               Row(
                 children: [
-                  // Stock Status
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: quantity <= 0
-                          ? Colors.red.withOpacity(0.1)
-                          : quantity <= lowStockAlert
-                              ? Colors.orange.withOpacity(0.1)
-                              : Colors.green.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      quantity <= 0
-                          ? 'products.out_of_stock'.tr()
-                          : quantity <= lowStockAlert
-                              ? 'products.low_stock'.tr()
-                              : 'products.in_stock'.tr(),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: quantity <= 0
-                            ? Colors.red
-                            : quantity <= lowStockAlert
-                                ? Colors.orange
-                                : Colors.green,
-                      ),
-                    ),
+              // Stock Status
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: quantity <= 0
+                      ? Colors.red.withOpacity(0.1)
+                      : quantity <= lowStockAlert
+                          ? Colors.orange.withOpacity(0.1)
+                          : Colors.green.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  quantity <= 0
+                      ? 'products.out_of_stock'.tr()
+                      : quantity <= lowStockAlert
+                          ? 'products.low_stock'.tr()
+                          : 'products.in_stock'.tr(),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: quantity <= 0
+                        ? Colors.red
+                        : quantity <= lowStockAlert
+                            ? Colors.orange
+                            : Colors.green,
                   ),
+                ),
+              ),
                   const Spacer(),
                   // Price
                   Text(
@@ -354,6 +358,8 @@ class _ProductViewPageState extends State<ProductViewPage> {
                 _buildInfoRow('Expiry Date', product!.expiryDate!.toLocal().toString().split(' ')[0]),
               if (product!.supplierDate != null)
                 _buildInfoRow('Supplier Date', product!.supplierDate!.toLocal().toString().split(' ')[0]),
+
+              const SizedBox(height: 24),
 
               // Description
               if (product!.description != null && product!.description!.isNotEmpty) ...[

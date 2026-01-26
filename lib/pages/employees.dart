@@ -51,7 +51,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
       setState(() => _isLoading = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to load employees: $e')),
+          SnackBar(content: Text('employees.load_failed'.tr())),
         );
       }
     }
@@ -213,9 +213,10 @@ class _EmployeesPageState extends State<EmployeesPage> {
                     : Colors.grey.shade300,
                 child: Text(
                   storeEmployee.displayName.isNotEmpty ? storeEmployee.displayName[0].toUpperCase() : '?',
-                  style: TextStyle(
-                    color: isActive ? const Color(0xFF00C853) : Colors.grey.shade600,
+                  style: const TextStyle(
+                    fontSize: 20,
                     fontWeight: FontWeight.w600,
+                    color: Color(0xFF00C853),
                   ),
                 ),
               ),
@@ -229,10 +230,10 @@ class _EmployeesPageState extends State<EmployeesPage> {
                         Expanded(
                           child: Text(
                             storeEmployee.displayName,
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
-                              color: isActive ? Colors.black : Colors.grey.shade600,
+                              color: Color(0xFF1A1A1A),
                             ),
                           ),
                         ),
@@ -243,7 +244,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
-                            isActive ? 'Active' : 'Inactive',
+                            isActive ? 'employees.active'.tr() : 'employees.inactive'.tr(),
                             style: TextStyle(
                               fontSize: 10,
                               color: isActive ? Colors.green.shade800 : Colors.red.shade800,
@@ -254,7 +255,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
                       ],
                     ),
                     Text(
-                      'Role: ${storeEmployee.role.value}',
+                      'employees.role_label'.tr(args: [storeEmployee.role.value]),
                       style: TextStyle(
                         fontSize: 14,
                         color: Colors.grey.shade600,
@@ -296,7 +297,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
               children: [
                 Expanded(
                   child: Text(
-                    'Username: ${storeEmployee.username}',
+                    'employees.username_label'.tr(args: [storeEmployee.username!]),
                     style: TextStyle(
                       fontSize: 14,
                       color: Colors.grey.shade600,
@@ -309,7 +310,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: storeEmployee.username!));
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Username copied to clipboard')),
+                      SnackBar(content: Text('employees.username_copied'.tr())),
                     );
                   },
                 ),
@@ -422,7 +423,7 @@ class _AddEmployeeDialogState extends State<AddEmployeeDialog> {
           debugPrint('❌ Failed to save employee: Store information not available');
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Store information not available')),
+              SnackBar(content: Text('employees.store_info_unavailable'.tr())),
             );
           }
           return;
@@ -461,7 +462,7 @@ class _AddEmployeeDialogState extends State<AddEmployeeDialog> {
       debugPrint('Stack trace: $stackTrace');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to save employee: $e')),
+          SnackBar(content: Text('employees.save_failed'.tr())),
         );
       }
     }
@@ -483,8 +484,8 @@ class _AddEmployeeDialogState extends State<AddEmployeeDialog> {
               // Title
               Text(
                 widget.storeEmployee != null
-                    ? 'Edit Employee Role'
-                    : 'Add New Employee',
+                    ? 'employees.edit_role_title'.tr()
+                    : 'employees.add_employee_title'.tr(),
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w600,
@@ -513,14 +514,14 @@ class _AddEmployeeDialogState extends State<AddEmployeeDialog> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Employee: ${widget.storeEmployee!.displayName}',
+                                  'employees.current_employee_label'.tr(args: [widget.storeEmployee!.displayName]),
                                   style: const TextStyle(fontWeight: FontWeight.w500),
                                 ),
                                 if (widget.storeEmployee!.phone != null)
-                                  Text('Phone: ${widget.storeEmployee!.phone}'),
+                                  Text('employees.current_phone_label'.tr(args: [widget.storeEmployee!.phone!])),
                                 const SizedBox(height: 8),
                                 Text(
-                                  'Current Role: ${widget.storeEmployee!.role.value}',
+                                  'employees.current_role_label'.tr(args: [widget.storeEmployee!.role.value]),
                                   style: const TextStyle(fontWeight: FontWeight.w500),
                                 ),
                               ],
@@ -530,14 +531,14 @@ class _AddEmployeeDialogState extends State<AddEmployeeDialog> {
                           // New employee form
                           TextFormField(
                             controller: _fullNameController,
-                            decoration: const InputDecoration(
-                              labelText: 'Full Name',
-                              border: OutlineInputBorder(),
-                              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            decoration: InputDecoration(
+                              labelText: 'employees.full_name'.tr(),
+                              border: const OutlineInputBorder(),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                             ),
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
-                                return 'Please enter full name';
+                                return 'employees.enter_full_name'.tr();
                               }
                               return null;
                             },
@@ -545,17 +546,17 @@ class _AddEmployeeDialogState extends State<AddEmployeeDialog> {
                           const SizedBox(height: 16),
                           TextFormField(
                             controller: _usernameController,
-                            decoration: const InputDecoration(
-                              labelText: 'Username (Auto-generated)',
-                              border: OutlineInputBorder(),
-                              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            decoration: InputDecoration(
+                              labelText: 'employees.username_auto'.tr(),
+                              border: const OutlineInputBorder(),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                               filled: true,
-                              fillColor: Color(0xFFF5F5F5),
+                              fillColor: const Color(0xFFF5F5F5),
                             ),
                             readOnly: true,
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
-                                return 'Username is required';
+                                return 'employees.username_required'.tr();
                               }
                               return null;
                             },
@@ -563,30 +564,30 @@ class _AddEmployeeDialogState extends State<AddEmployeeDialog> {
                           const SizedBox(height: 16),
                           TextFormField(
                             controller: _phoneController,
-                            decoration: const InputDecoration(
-                              labelText: 'Phone (optional)',
-                              border: OutlineInputBorder(),
-                              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            decoration: InputDecoration(
+                              labelText: 'employees.phone_optional'.tr(),
+                              border: const OutlineInputBorder(),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                             ),
                             keyboardType: TextInputType.phone,
                           ),
                           const SizedBox(height: 16),
                           TextFormField(
                             controller: _pinController,
-                            decoration: const InputDecoration(
-                              labelText: 'PIN',
-                              border: OutlineInputBorder(),
-                              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            decoration: InputDecoration(
+                              labelText: 'employees.pin'.tr(),
+                              border: const OutlineInputBorder(),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                             ),
                             keyboardType: TextInputType.number,
                             obscureText: true,
                             maxLength: 4,
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
-                                return 'Please enter PIN';
+                                return 'employees.enter_pin'.tr();
                               }
                               if (value.length < 4) {
-                                return 'PIN must be 4 digits';
+                                return 'employees.pin_digits'.tr();
                               }
                               return null;
                             },
@@ -595,10 +596,10 @@ class _AddEmployeeDialogState extends State<AddEmployeeDialog> {
                         ],
                         // Role selection (always shown)
                         DropdownButtonFormField<EmployeeRole>(
-                          decoration: const InputDecoration(
-                            labelText: 'Role',
-                            border: OutlineInputBorder(),
-                            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          decoration: InputDecoration(
+                            labelText: 'employees.role'.tr(),
+                            border: const OutlineInputBorder(),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           ),
                           value: _selectedRole,
                           items: EmployeeRole.values.map((role) {
@@ -792,7 +793,7 @@ class EmployeeDetailsSheet extends StatelessWidget {
         debugPrint('❌ Failed to permanently delete employee: $e');
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Failed to permanently delete employee: $e')),
+            SnackBar(content: Text(e.toString())),
           );
         }
       }
@@ -810,9 +811,9 @@ class EmployeeDetailsSheet extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Employee Details',
-                style: TextStyle(
+              Text(
+                'employees.details_title'.tr(),
+                style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
                 ),
@@ -833,21 +834,21 @@ class EmployeeDetailsSheet extends StatelessWidget {
             ),
             child: Column(
               children: [
-                _buildDetailRow('Name', storeEmployee.displayName),
+                _buildDetailRow('employees.name_label'.tr(), storeEmployee.displayName),
                 const SizedBox(height: 12),
-                _buildDetailRow('Role', storeEmployee.role.value),
+                _buildDetailRow('employees.role_label'.tr(), storeEmployee.role.value),
                 const SizedBox(height: 12),
                 if (storeEmployee.username != null && storeEmployee.username!.isNotEmpty) ...[
-                  _buildDetailRow('Username', storeEmployee.username),
+                  _buildDetailRow('employees.username_label'.tr(), storeEmployee.username),
                   const SizedBox(height: 12),
                 ],
                 if (storeEmployee.phone != null) ...[
-                  _buildDetailRow('Phone', storeEmployee.phone ?? ''),
+                  _buildDetailRow('employees.phone_detail_label'.tr(), storeEmployee.phone ?? ''),
                   const SizedBox(height: 12),
                 ],
-                _buildDetailRow('Employee ID', storeEmployee.employeeId),
+                _buildDetailRow('employees.employee_id_detail_label'.tr(), storeEmployee.employeeId),
                 const SizedBox(height: 12),
-                _buildDetailRow('Added', storeEmployee.createdAt.toString().split(' ')[0]),
+                _buildDetailRow('employees.added_label'.tr(), storeEmployee.createdAt.toString().split(' ')[0]),
               ],
             ),
           ),
@@ -859,7 +860,7 @@ class EmployeeDetailsSheet extends StatelessWidget {
                 child: OutlinedButton.icon(
                   onPressed: onEdit,
                   icon: const Icon(Icons.edit),
-                  label: const Text('Edit Role'),
+                  label: Text('employees.edit_role_button'.tr()),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFF00C853),
                     side: const BorderSide(color: Color(0xFF00C853)),
@@ -871,7 +872,7 @@ class EmployeeDetailsSheet extends StatelessWidget {
                 child: ElevatedButton.icon(
                   onPressed: () => _toggleEmployeeStatus(context),
                   icon: Icon(storeEmployee.employee?.isActive ?? true ? Icons.pause : Icons.play_arrow),
-                  label: Text(storeEmployee.employee?.isActive ?? true ? 'Deactivate' : 'Reactivate'),
+                  label: Text(storeEmployee.employee?.isActive ?? true ? 'employees.deactivate_button'.tr() : 'employees.reactivate_button'.tr()),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: storeEmployee.employee?.isActive ?? true ? Colors.orange : Colors.green,
                     foregroundColor: Colors.white,
@@ -888,7 +889,7 @@ class EmployeeDetailsSheet extends StatelessWidget {
                 child: OutlinedButton.icon(
                   onPressed: () => _removeEmployeeFromStore(context),
                   icon: const Icon(Icons.remove_circle),
-                  label: const Text('Remove from Store'),
+                  label: Text('employees.remove_store_button'.tr()),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.red,
                     side: const BorderSide(color: Colors.red),
@@ -900,7 +901,7 @@ class EmployeeDetailsSheet extends StatelessWidget {
                 child: ElevatedButton.icon(
                   onPressed: () => _permanentlyDeleteEmployee(context),
                   icon: const Icon(Icons.delete_forever),
-                  label: const Text('Delete Forever'),
+                  label: Text('employees.delete_forever_button'.tr()),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.red.shade900,
                     foregroundColor: Colors.white,

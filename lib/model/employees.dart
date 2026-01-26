@@ -23,6 +23,7 @@ class Employee {
   final String username;
   final String? phone;
   final bool isActive;
+  final DateTime? deactivatedAt;
   final DateTime createdAt;
 
   Employee({
@@ -31,6 +32,7 @@ class Employee {
     required this.username,
     this.phone,
     this.isActive = true,
+    this.deactivatedAt,
     required this.createdAt,
   });
 
@@ -41,6 +43,7 @@ class Employee {
       username: json['username'] ?? '',
       phone: json['phone'],
       isActive: json['is_active'] ?? true,
+      deactivatedAt: json['deactivated_at'] != null ? DateTime.parse(json['deactivated_at']) : null,
       createdAt: DateTime.parse(json['created_at']),
     );
   }
@@ -52,6 +55,7 @@ class Employee {
       'username': username,
       'phone': phone,
       'is_active': isActive,
+      'deactivated_at': deactivatedAt?.toIso8601String(),
       'created_at': createdAt.toIso8601String(),
     };
   }
@@ -62,6 +66,7 @@ class Employee {
     String? username,
     String? phone,
     bool? isActive,
+    DateTime? deactivatedAt,
     DateTime? createdAt,
   }) {
     return Employee(
@@ -70,9 +75,11 @@ class Employee {
       username: username ?? this.username,
       phone: phone ?? this.phone,
       isActive: isActive ?? this.isActive,
+      deactivatedAt: deactivatedAt ?? this.deactivatedAt,
       createdAt: createdAt ?? this.createdAt,
     );
   }
+}
 }
 
 // Store Employee model for the store_employees table

@@ -496,7 +496,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                                           ),
                                           const SizedBox(height: 2),
                                           Text(
-                                            'Add',
+                                            'products.add_image'.tr(),
                                             style: TextStyle(
                                               color: Colors.grey.shade600,
                                               fontSize: 10,
@@ -513,7 +513,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
 
                       // Required Fields Section
                       Text(
-                        'Required Information',
+                        'products.required_information'.tr(),
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
@@ -527,7 +527,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                         controller: nameController,
                         validator: (value) {
                           if (value == null || value.trim().isEmpty) {
-                            return 'Product name is required';
+                            return 'products.product_name_required'.tr();
                           }
                           return null;
                         },
@@ -558,16 +558,16 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                         keyboardType: TextInputType.number,
                         validator: (value) {
                           if (value == null || value.trim().isEmpty) {
-                            return 'Selling price is required';
+                            return 'products.selling_price_required'.tr();
                           }
                           final price = double.tryParse(value);
                           if (price == null || price <= 0) {
-                            return 'Please enter a valid selling price';
+                            return 'products.valid_selling_price_required'.tr();
                           }
                           return null;
                         },
                         decoration: InputDecoration(
-                          labelText: 'Selling Price',
+                          labelText: 'products.selling_price'.tr(),
                           filled: true,
                           fillColor: const Color(0xFFF8F9FA),
                           border: OutlineInputBorder(
@@ -594,16 +594,16 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                         keyboardType: TextInputType.number,
                         validator: (value) {
                           if (value == null || value.trim().isEmpty) {
-                            return 'Cost price is required';
+                            return 'products.cost_price_required'.tr();
                           }
                           final price = double.tryParse(value);
                           if (price == null || price < 0) {
-                            return 'Please enter a valid cost price';
+                            return 'products.valid_cost_price_required'.tr();
                           }
                           return null;
                         },
                         decoration: InputDecoration(
-                          labelText: 'Cost Price',
+                          labelText: 'products.cost_price'.tr(),
                           filled: true,
                           fillColor: const Color(0xFFF8F9FA),
                           border: OutlineInputBorder(
@@ -630,11 +630,11 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                         keyboardType: TextInputType.number,
                         validator: (value) {
                           if (value == null || value.trim().isEmpty) {
-                            return 'Quantity is required';
+                            return 'products.quantity_required'.tr();
                           }
                           final qty = double.tryParse(value);
                           if (qty == null || qty < 0) {
-                            return 'Please enter a valid quantity';
+                            return 'products.valid_quantity_required'.tr();
                           }
                           return null;
                         },
@@ -665,16 +665,16 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                         keyboardType: TextInputType.number,
                         validator: (value) {
                           if (value == null || value.trim().isEmpty) {
-                            return 'Low stock alert is required';
+                            return 'products.low_stock_alert_required'.tr();
                           }
                           final alert = int.tryParse(value);
                           if (alert == null || alert < 0) {
-                            return 'Please enter a valid number';
+                            return 'products.valid_number_required'.tr();
                           }
                           return null;
                         },
                         decoration: InputDecoration(
-                          labelText: 'Low Stock Alert',
+                          labelText: 'products.low_stock_alert'.tr(),
                           filled: true,
                           fillColor: const Color(0xFFF8F9FA),
                           border: OutlineInputBorder(
@@ -699,7 +699,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                       DropdownButtonFormField<String>(
                         value: selectedCategoryId,
                         decoration: InputDecoration(
-                          labelText: 'Category',
+                          labelText: 'products.category'.tr(),
                           filled: true,
                           fillColor: const Color(0xFFF8F9FA),
                           border: OutlineInputBorder(
@@ -741,7 +741,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                         DropdownButtonFormField<String>(
                           value: selectedSubCategoryId,
                           decoration: InputDecoration(
-                            labelText: 'Sub Category',
+                            labelText: 'products.subcategory'.tr(),
                             filled: true,
                             fillColor: const Color(0xFFF8F9FA),
                             border: OutlineInputBorder(
@@ -785,7 +785,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                         child: Row(
                           children: [
                             Text(
-                              'Optional Information',
+                              'products.optional_information'.tr(),
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600,
@@ -810,7 +810,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                         TextFormField(
                           controller: skuController,
                           decoration: InputDecoration(
-                            labelText: 'SKU',
+                            labelText: 'products.sku'.tr(),
                             filled: true,
                             fillColor: const Color(0xFFF8F9FA),
                             border: InputBorder.none,
@@ -827,7 +827,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                         TextFormField(
                           controller: productCodeController,
                           decoration: InputDecoration(
-                            labelText: 'Product Code',
+                            labelText: 'products.product_code'.tr(),
                             filled: true,
                             fillColor: const Color(0xFFF8F9FA),
                             border: InputBorder.none,
@@ -845,7 +845,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                           controller: wholesalePriceController,
                           keyboardType: TextInputType.number,
                           decoration: InputDecoration(
-                            labelText: 'Wholesale Price',
+                            labelText: 'products.wholesale_price'.tr(),
                             filled: true,
                             fillColor: const Color(0xFFF8F9FA),
                             border: InputBorder.none,
@@ -945,7 +945,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                         TextFormField(
                           controller: supplierDateController,
                           decoration: InputDecoration(
-                            labelText: 'Supplier Date',
+                            labelText: 'products.supplier_date'.tr(),
                             filled: true,
                             fillColor: const Color(0xFFF8F9FA),
                             border: InputBorder.none,

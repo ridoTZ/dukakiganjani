@@ -59,6 +59,13 @@ class AuthService extends ChangeNotifier {
   bool get isAuthenticated => _authState == AuthState.authenticated || _authState == AuthState.offlineAuthenticated;
   bool get isOnline => _authState != AuthState.offlineAuthenticated;
 
+  void _logError(String context, Object error, [StackTrace? stackTrace]) {
+    debugPrint('[AuthService] $context: $error');
+    if (stackTrace != null) {
+      debugPrint(stackTrace.toString());
+    }
+  }
+
   Future<void> initialize() async {
     try {
       // Check connectivity
@@ -75,6 +82,7 @@ class AuthService extends ChangeNotifier {
             await _verifyAuthWithServer();
             _authState = AuthState.authenticated;
           } catch (e) {
+            _logError('verify auth on initialize failed', e);
             // If server verification fails but we have cached auth, treat as offline authenticated
             _authState = AuthState.offlineAuthenticated;
             _lastError = 'Unable to verify authentication with server. You are offline.';
@@ -88,6 +96,7 @@ class AuthService extends ChangeNotifier {
     } catch (e) {
       _authState = AuthState.error;
       _lastError = e.toString();
+      _logError('initialize failed', e);
     }
 
     notifyListeners();
@@ -119,15 +128,16 @@ class AuthService extends ChangeNotifier {
           final storesJson = prefs.getStringList('auth_owner_stores');
           List<Store>? stores;
           if (storesJson != null) {
-            try {
-              stores = storesJson.map((json) {
-                final decoded = jsonDecode(json);
-                return Store.fromJson(decoded);
-              }).toList();
-            } catch (e) {
-              // Invalid cached data
-              stores = null;
-            }
+          try {
+            stores = storesJson.map((json) {
+              final decoded = jsonDecode(json);
+              return Store.fromJson(decoded);
+            }).toList();
+          } catch (e) {
+            _logError('restore owner stores failed', e);
+            // Invalid cached data
+            stores = null;
+          }
           }
 
           _currentUser = AuthUser(
@@ -148,6 +158,7 @@ class AuthService extends ChangeNotifier {
               final decoded = jsonDecode(employeeJson);
               employee = Employee.fromJson(decoded);
             } catch (e) {
+              _logError('restore employee data failed', e);
               employee = null;
             }
           }
@@ -157,6 +168,7 @@ class AuthService extends ChangeNotifier {
               final decoded = jsonDecode(storeJson);
               store = Store.fromJson(decoded);
             } catch (e) {
+              _logError('restore employee store failed', e);
               store = null;
             }
           }
@@ -171,6 +183,7 @@ class AuthService extends ChangeNotifier {
         }
       }
     } catch (e) {
+      _logError('restore auth state failed', e);
       // Clear corrupted cache
       await clearAuthCache();
     }
@@ -186,7 +199,15 @@ class AuthService extends ChangeNotifier {
     }
 
     // Verify user still exists and is active
-    if (_currentUser!.isEmployee && _currentUser!.employee != null) {
+    if (_currentUser!.isEmployee) {
+      await _checkEmployeeActivation();
+    }
+  }
+
+  Future<void> _checkEmployeeActivation() async {
+    if (_currentUser == null || !_currentUser!.isEmployee) return;
+
+    try {
       // Check if employee is still active
       final response = await _client
           .from('employees')
@@ -195,8 +216,22 @@ class AuthService extends ChangeNotifier {
           .single();
 
       if (!response['is_active']) {
+        // Employee is deactivated - sign them out immediately
+        debugPrint('Employee account deactivated - signing out user: ${_currentUser!.id}');
+        await _client.auth.signOut();
+        await clearAuthCache();
+        _currentUser = null;
+        _authState = AuthState.unauthenticated;
+        _lastError = 'Account deactivated. Contact owner.';
+        notifyListeners();
         throw Exception('Employee account is deactivated');
       }
+    } catch (e) {
+      if (e.toString().contains('Employee account is deactivated')) {
+        rethrow;
+      }
+      _logError('check employee activation failed', e);
+      // For other errors, don't sign out but log the error
     }
   }
 
@@ -220,6 +255,7 @@ class AuthService extends ChangeNotifier {
         _lastError = null;
         notifyListeners();
       }).catchError((e) {
+        _logError('verify auth on connectivity change failed', e);
         _authState = AuthState.offlineAuthenticated;
         _lastError = 'Unable to verify authentication with server. You are offline.';
         notifyListeners();
@@ -251,6 +287,7 @@ class AuthService extends ChangeNotifier {
       await prefs.remove('auth_employee_data');
       await prefs.remove('auth_employee_store');
     } catch (e) {
+      _logError('clear auth cache failed', e);
       // Ignore errors when clearing cache
     }
   }
@@ -262,17 +299,73 @@ class AuthService extends ChangeNotifier {
       _lastError = null;
       notifyListeners();
 
-      final authResponse = await _client.auth.signInWithPassword(
-        email: '$phone@dukakiganjani.com',
-        password: '$pin@dukakiganjani',
-      );
+      final connectivityResult = await _connectivity.checkConnectivity();
+      if (connectivityResult == ConnectivityResult.none) {
+        _authState = AuthState.error;
+        _lastError = 'No internet connection. Please connect and try again.';
+        notifyListeners();
+        return false;
+      }
 
-      if (authResponse.user != null) {
+      // Normalize phone number - remove +255 prefix if present
+      String normalizedPhone = phone;
+      if (phone.startsWith('+255')) {
+        normalizedPhone = phone.substring(4); // Remove +255
+      } else if (phone.startsWith('255')) {
+        normalizedPhone = phone.substring(3); // Remove 255
+      }
+      // Ensure phone starts with 7 or 6 for Tanzanian numbers
+      if (!normalizedPhone.startsWith('7') && !normalizedPhone.startsWith('6')) {
+        _authState = AuthState.error;
+        _lastError = 'Please enter a valid Tanzanian phone number';
+        notifyListeners();
+        return false;
+      }
+
+      final email = '$normalizedPhone@dukakiganjani.com';
+      final session = _client.auth.currentSession;
+      if (session?.user != null && session!.user.email == email) {
+        final stores = await SupabaseService.getStoresForUser();
+        _currentUser = AuthUser(
+          id: session.user.id,
+          email: session.user.email ?? email,
+          type: UserType.owner,
+          stores: stores,
+        );
+        await _cacheAuthData();
+        _authState = AuthState.authenticated;
+        notifyListeners();
+        return true;
+      } else if (session?.user != null) {
+        await _client.auth.signOut();
+      }
+
+      AuthResponse? authResponse;
+      for (var attempt = 0; attempt < 2; attempt++) {
+        try {
+          authResponse = await _client.auth.signInWithPassword(
+            email: email,
+            password: '$pin@$normalizedPhone',
+          );
+          break;
+        } catch (e, stackTrace) {
+          final errorText = e.toString();
+          final isRetryable = errorText.contains('AuthRetryableFetchException') ||
+              errorText.contains('Connection closed before full header was received');
+          _logError('owner login attempt ${attempt + 1} failed', e, stackTrace);
+          if (!isRetryable || attempt == 1) {
+            rethrow;
+          }
+          await Future.delayed(const Duration(milliseconds: 500));
+        }
+      }
+
+      if (authResponse?.user != null) {
         // Get owner's stores
         final stores = await SupabaseService.getStoresForUser();
 
         _currentUser = AuthUser(
-          id: authResponse.user!.id,
+          id: authResponse!.user!.id,
           email: authResponse.user!.email!,
           type: UserType.owner,
           stores: stores,
@@ -293,6 +386,7 @@ class AuthService extends ChangeNotifier {
     } catch (e) {
       _authState = AuthState.error;
       _lastError = _getUserFriendlyError(e.toString());
+      _logError('owner login failed', e);
       notifyListeners();
       return false;
     }
@@ -304,21 +398,79 @@ class AuthService extends ChangeNotifier {
       _lastError = null;
       notifyListeners();
 
-      // Try to authenticate with Supabase
-      String email;
-      if (identifier.contains('@')) {
-        email = identifier;
-      } else {
-        // Assume it's a phone number or username
-        email = '$identifier@dukakiganjani.com';
+      final connectivityResult = await _connectivity.checkConnectivity();
+      if (connectivityResult == ConnectivityResult.none) {
+        _authState = AuthState.error;
+        _lastError = 'No internet connection. Please connect and try again.';
+        notifyListeners();
+        return false;
       }
 
-      final authResponse = await _client.auth.signInWithPassword(
-        email: email,
-        password: '$pin@dukakiganjani',
-      );
+      // Normalize phone number - remove +255 prefix if present
+      String normalizedIdentifier = identifier;
+      if (identifier.startsWith('+255')) {
+        normalizedIdentifier = identifier.substring(4); // Remove +255
+      } else if (identifier.startsWith('255')) {
+        normalizedIdentifier = identifier.substring(3); // Remove 255
+      }
 
-      if (authResponse.user != null) {
+      // Try to authenticate with Supabase
+      String email;
+      if (normalizedIdentifier.contains('@')) {
+        email = normalizedIdentifier;
+      } else {
+        // Assume it's a phone number or username
+        email = '$normalizedIdentifier@dukakiganjani.com';
+      }
+
+      final session = _client.auth.currentSession;
+      if (session?.user != null && session!.user.email == email) {
+        final employee = await SupabaseService.authenticateEmployee(
+          username: identifier,
+          pin: pin,
+        );
+
+        final stores = employee != null
+            ? await SupabaseService.getEmployeeStores(employee.id)
+            : <Store>[];
+
+        _currentUser = AuthUser(
+          id: session.user.id,
+          email: session.user.email ?? email,
+          type: UserType.employee,
+          employee: employee,
+          stores: stores,
+          store: stores.isNotEmpty ? stores.first : null,
+        );
+        await _cacheAuthData();
+        _authState = AuthState.authenticated;
+        notifyListeners();
+        return true;
+      } else if (session?.user != null) {
+        await _client.auth.signOut();
+      }
+
+      AuthResponse? authResponse;
+      for (var attempt = 0; attempt < 2; attempt++) {
+        try {
+          authResponse = await _client.auth.signInWithPassword(
+            email: email,
+            password: '$pin@dukakiganjani',
+          );
+          break;
+        } catch (e, stackTrace) {
+          final errorText = e.toString();
+          final isRetryable = errorText.contains('AuthRetryableFetchException') ||
+              errorText.contains('Connection closed before full header was received');
+          _logError('employee login attempt ${attempt + 1} failed', e, stackTrace);
+          if (!isRetryable || attempt == 1) {
+            rethrow;
+          }
+          await Future.delayed(const Duration(milliseconds: 500));
+        }
+      }
+
+      if (authResponse?.user != null) {
         // Get employee data
         final employee = await SupabaseService.authenticateEmployee(
           username: identifier,
@@ -331,13 +483,16 @@ class AuthService extends ChangeNotifier {
             : <Store>[];
 
         _currentUser = AuthUser(
-          id: authResponse.user!.id,
+          id: authResponse!.user!.id,
           email: authResponse.user!.email!,
           type: UserType.employee,
           employee: employee,
           stores: stores,
           store: stores.isNotEmpty ? stores.first : null,
         );
+
+        // Check if employee is still active after login
+        await _checkEmployeeActivation();
 
         // Cache auth data
         await _cacheAuthData();
@@ -354,6 +509,7 @@ class AuthService extends ChangeNotifier {
     } catch (e) {
       _authState = AuthState.error;
       _lastError = _getUserFriendlyError(e.toString());
+      _logError('employee login failed', e);
       notifyListeners();
       return false;
     }
@@ -368,6 +524,7 @@ class AuthService extends ChangeNotifier {
       _lastError = null;
       notifyListeners();
     } catch (e) {
+      _logError('logout failed', e);
       // Even if sign out fails, clear local state
       await clearAuthCache();
       _currentUser = null;
@@ -401,6 +558,7 @@ class AuthService extends ChangeNotifier {
         }
       }
     } catch (e) {
+      _logError('cache auth data failed', e);
       // Ignore caching errors
     }
   }

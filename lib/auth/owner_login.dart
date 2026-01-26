@@ -100,12 +100,12 @@ class _OwnerLoginPageState extends State<OwnerLoginPage> {
                 // Logo
                 Image.asset(
                   'assets/images/logo.png',
-                  width: 120,
-                  height: 120,
+                  width: 180,
+                  height: 180,
                   errorBuilder: (context, error, stackTrace) {
                     return Container(
-                      width: 120,
-                      height: 120,
+                      width: 180,
+                      height: 180,
                       decoration: BoxDecoration(
                         color: const Color(0xFF00C853),
                         borderRadius: BorderRadius.circular(20),
@@ -118,17 +118,8 @@ class _OwnerLoginPageState extends State<OwnerLoginPage> {
                     );
                   },
                 ),
-                const SizedBox(height: 16),
                 
-                // App Name
-                Text(
-                  'owner_login.app_name'.tr(),
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF00C853),
-                  ),
-                ),
+             
                 const SizedBox(height: 40),
                 
                 // Title
@@ -263,14 +254,17 @@ class _OwnerLoginPageState extends State<OwnerLoginPage> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: List.generate(4, (index) {
-                          return _PinBox(
-                            index: index,
-                            controller: _pinBoxControllers[index],
-                            onChanged: (value) {
-                              if (value.isEmpty && index > 0) {
-                                FocusScope.of(context).previousFocus();
-                              }
-                            },
+                          return Container(
+                            margin: const EdgeInsets.symmetric(horizontal: 4),
+                            child: _PinBox(
+                              index: index,
+                              controller: _pinBoxControllers[index],
+                              onChanged: (value) {
+                                if (value.isEmpty && index > 0) {
+                                  FocusScope.of(context).previousFocus();
+                                }
+                              },
+                            ),
                           );
                         }),
                       ),
@@ -351,14 +345,14 @@ class _OwnerLoginPageState extends State<OwnerLoginPage> {
                       text: 'owner_login.employee_login_text'.tr(),
                       style: TextStyle(
                         fontSize: 14,
-                        color: Colors.grey[700],
+                        color: Colors.green,
                       ),
                       children: [
                         TextSpan(
                           text: ' ${'owner_login.employee_login_link'.tr()}',
                           style: const TextStyle(
                             fontSize: 14,
-                            color: Color(0xFF00C853),
+                            color: Colors.green,
                             fontWeight: FontWeight.bold,
                           ),
                         ),

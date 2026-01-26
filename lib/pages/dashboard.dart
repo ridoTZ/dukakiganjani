@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:provider/provider.dart';
 import '../model/store.dart';
 import '../model/employees.dart';
 import '../services/supabase_service.dart';
+import '../services/auth_service.dart';
 import 'inventory.dart';
 import 'category.dart';
 import 'sales.dart';
@@ -452,10 +454,13 @@ class OwnerDashboardPage extends StatelessWidget {
             child: Text('dashboard.cancel'.tr()),
           ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.of(context).pop();
-              // Clear navigation stack and go back to login page
-              Navigator.of(context).pushNamedAndRemoveUntil('/owner_login', (route) => false);
+              // Use AuthService to logout properly
+              final authService = Provider.of<AuthService>(context, listen: false);
+              await authService.logout();
+              // Clear navigation stack and go back to onboarding page
+              Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
             },
             style: TextButton.styleFrom(foregroundColor: Colors.red),
             child: Text('dashboard.logout'.tr()),
@@ -1008,10 +1013,13 @@ class EmployeeDashboardPage extends StatelessWidget {
             child: Text('dashboard.cancel'.tr()),
           ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.of(context).pop();
-              // Clear navigation stack and go back to login page
-              Navigator.of(context).pushNamedAndRemoveUntil('/owner_login', (route) => false);
+              // Use AuthService to logout properly
+              final authService = Provider.of<AuthService>(context, listen: false);
+              await authService.logout();
+              // Clear navigation stack and go back to onboarding page
+              Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
             },
             style: TextButton.styleFrom(foregroundColor: Colors.red),
             child: Text('dashboard.logout'.tr()),

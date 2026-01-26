@@ -1100,33 +1100,33 @@ class _ProductSelectionSheetState extends State<_ProductSelectionSheet> {
         ),
         child: Row(
           children: [
-            // Product Image
-            Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: product.media != null && product.media!.isNotEmpty
-                  ? ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: Image.network(
-                        product.media!.first.mediaUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => Icon(
-                          Icons.inventory_2_outlined,
-                          color: Colors.grey.shade400,
-                          size: 24,
+              // Product Image
+              Container(
+                width: 50,
+                height: 50,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: product.media != null && product.media!.isNotEmpty
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: Image.network(
+                          product.media!.first.mediaUrl,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) => Icon(
+                            Icons.inventory_2_outlined,
+                            color: Colors.grey.shade400,
+                            size: 24,
+                          ),
                         ),
+                      )
+                    : Icon(
+                        Icons.inventory_2_outlined,
+                        color: Colors.grey.shade400,
+                        size: 24,
                       ),
-                    )
-                  : Icon(
-                      Icons.inventory_2_outlined,
-                      color: Colors.grey.shade400,
-                      size: 24,
-                    ),
-            ),
+              ),
             
             const SizedBox(width: 12),
             

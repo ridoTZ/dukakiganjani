@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../model/store.dart';
 import '../model/category.dart' as model_category;
@@ -543,21 +544,41 @@ class SupabaseService {
       throw Exception('User not authenticated');
     }
 
-    // Upload file to Supabase Storage
-    final fileExt = fileName.split('.').last;
-    final fileNameWithoutExt = fileName.split('.').first;
-    final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final storageFileName = '${fileNameWithoutExt}_$timestamp.$fileExt';
-
-    final storageResponse = await _client.storage
-        .from('products')
-        .upload(storageFileName, File(filePath));
-
-    if (storageResponse.isEmpty) {
-      throw Exception('Failed to upload file');
+    // Check if products bucket exists
+    final buckets = await _client.storage.listBuckets();
+    Bucket? productsBucket;
+    for (final bucket in buckets) {
+      if (bucket.name == 'products') {
+        productsBucket = bucket;
+        break;
+      }
     }
 
-    final mediaUrl = _client.storage.from('products').getPublicUrl(storageFileName);
+    String mediaUrl = '';
+    
+    if (productsBucket != null) {
+      // Upload file to Supabase Storage
+      final fileExt = fileName.split('.').last;
+      final fileNameWithoutExt = fileName.split('.').first;
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final storageFileName = '${fileNameWithoutExt}_$timestamp.$fileExt';
+
+      final storageResponse = await _client.storage
+          .from('products')
+          .upload(storageFileName, File(filePath));
+
+      if (storageResponse.isEmpty) {
+        throw Exception('Failed to upload file to storage');
+      }
+
+      // Get the public URL using the correct method
+      mediaUrl = _client.storage.from('products').getPublicUrl(storageFileName);
+    } else {
+      // Fallback: Use a placeholder image or handle missing bucket
+      // For now, we'll use a placeholder image URL
+      mediaUrl = 'https://via.placeholder.com/300x300.png?text=No+Image';
+      print('Warning: Products bucket not found. Using placeholder image.');
+    }
 
     // Insert into product_media table
     final mediaData = {
@@ -1300,13 +1321,34 @@ class SupabaseService {
       throw Exception('User not authenticated');
     }
 
+    // Debug: Get count before filtering (all employees including deactivated)
+    final totalResponse = await _client
+        .from('store_employees')
+        .select('*, employees!inner(*)')
+        .eq('store_id', storeId);
+
+    final totalCount = (totalResponse as List).length;
+
+    // Get filtered employees (only active)
     final response = await _client
         .from('store_employees')
-        .select('*, employees(*)')
+        .select('*, employees!inner(*)')
         .eq('store_id', storeId)
+        .eq('employees.is_active', true)
         .order('created_at', ascending: false);
 
-    return (response as List).map((json) => StoreEmployee.fromJson(json)).toList();
+    final filteredCount = (response as List).length;
+
+    // Debug prints
+    debugPrint('=== getEmployeesForStore Debug ===');
+    debugPrint('Store ID: $storeId');
+    debugPrint('Query: SELECT *, employees!inner(*) FROM store_employees WHERE store_id = $storeId AND employees.is_active = true');
+    debugPrint('Total employees (before filtering): $totalCount');
+    debugPrint('Active employees (after filtering): $filteredCount');
+    debugPrint('Excluded deactivated employees: ${totalCount - filteredCount}');
+    debugPrint('==================================');
+
+    return response.map((json) => StoreEmployee.fromJson(json)).toList();
   }
 
   static Future<Employee> createEmployee({
@@ -1431,6 +1473,7 @@ class SupabaseService {
     String? fullName,
     String? phone,
     bool? isActive,
+    DateTime? deactivatedAt,
   }) async {
     final user = _client.auth.currentUser;
     if (user == null) {
@@ -1441,6 +1484,7 @@ class SupabaseService {
     if (fullName != null) updateData['full_name'] = fullName;
     if (phone != null) updateData['phone'] = phone;
     if (isActive != null) updateData['is_active'] = isActive;
+    if (deactivatedAt != null) updateData['deactivated_at'] = deactivatedAt.toIso8601String();
 
     final response = await _client
         .from('employees')
@@ -1458,17 +1502,28 @@ class SupabaseService {
       throw Exception('User not authenticated');
     }
 
-    // Remove from all stores first
-    await _client
-        .from('store_employees')
-        .delete()
-        .eq('employee_id', employeeId);
+    try {
+      // Remove from all stores first
+      await _client
+          .from('store_employees')
+          .delete()
+          .eq('employee_id', employeeId);
 
-    // Then delete the employee record
-    await _client
-        .from('employees')
-        .delete()
-        .eq('id', employeeId);
+      // Then delete the employee record
+      await _client
+          .from('employees')
+          .delete()
+          .eq('id', employeeId);
+    } catch (e) {
+      try {
+        await _client
+            .from('employees')
+            .update({'is_active': false})
+            .eq('id', employeeId);
+      } catch (deactivateError) {
+        throw Exception('Unable to delete or deactivate employee: $deactivateError');
+      }
+    }
   }
 
   static Future<Employee> deactivateEmployee(String employeeId) async {
@@ -1480,6 +1535,7 @@ class SupabaseService {
     return await updateEmployee(
       employeeId: employeeId,
       isActive: false,
+      deactivatedAt: DateTime.now(),
     );
   }
 
@@ -1492,6 +1548,7 @@ class SupabaseService {
     return await updateEmployee(
       employeeId: employeeId,
       isActive: true,
+      deactivatedAt: null,
     );
   }
 
@@ -1501,17 +1558,55 @@ class SupabaseService {
       throw Exception('User not authenticated');
     }
 
-    // First remove from all stores
-    await _client
-        .from('store_employees')
-        .delete()
-        .eq('employee_id', employeeId);
+    try {
+      // First remove from all stores
+      await _client
+          .from('store_employees')
+          .delete()
+          .eq('employee_id', employeeId);
 
-    // Delete the employee record
-    await _client
-        .from('employees')
-        .delete()
-        .eq('id', employeeId);
+      // Delete the employee record
+      await _client
+          .from('employees')
+          .delete()
+          .eq('id', employeeId);
+    } catch (e) {
+      if (e is PostgrestException) {
+        // Handle PostgrestException specifically
+        debugPrint('PostgrestException during employee deletion:');
+        debugPrint('Message: ${e.message}');
+        debugPrint('Code: ${e.code}');
+        debugPrint('Details: ${e.details}');
+        debugPrint('Hint: ${e.hint}');
+        throw Exception('Employee deactivation failed (${e.code}): ${e.message} — ${e.details}');
+      } else if (e is AuthException) {
+        // Handle AuthException specifically
+        debugPrint('AuthException during employee deletion: ${e.message}');
+        throw Exception('Employee deactivation failed: ${e.message}');
+      } else {
+        // For other exceptions, try to deactivate as fallback
+        try {
+          await _client
+              .from('employees')
+              .update({'is_active': false})
+              .eq('id', employeeId);
+        } catch (deactivateError) {
+          if (deactivateError is PostgrestException) {
+            debugPrint('PostgrestException during deactivation:');
+            debugPrint('Message: ${deactivateError.message}');
+            debugPrint('Code: ${deactivateError.code}');
+            debugPrint('Details: ${deactivateError.details}');
+            debugPrint('Hint: ${deactivateError.hint}');
+            throw Exception('Employee deactivation failed (${deactivateError.code}): ${deactivateError.message} — ${deactivateError.details}');
+          } else if (deactivateError is AuthException) {
+            debugPrint('AuthException during deactivation: ${deactivateError.message}');
+            throw Exception('Employee deactivation failed: ${deactivateError.message}');
+          } else {
+            throw Exception('Unable to delete or deactivate employee: $deactivateError');
+          }
+        }
+      }
+    }
 
     // Note: In a production environment, you would also delete the Supabase Auth user
     // However, this requires admin privileges and should be handled carefully
@@ -1523,8 +1618,16 @@ class SupabaseService {
     required String username,
     required String pin,
   }) async {
-    // Create fake email using username
-    final fakeEmail = '$username@dukakiganjani.com';
+    // Normalize phone number - remove +255 prefix if present
+    String normalizedUsername = username;
+    if (username.startsWith('+255')) {
+      normalizedUsername = username.substring(4); // Remove +255
+    } else if (username.startsWith('255')) {
+      normalizedUsername = username.substring(3); // Remove 255
+    }
+
+    // Create fake email using normalized username
+    final fakeEmail = '$normalizedUsername@dukakiganjani.com';
 
     // Create password using PIN
     final password = '$pin@dukakiganjani';
@@ -1585,6 +1688,45 @@ class SupabaseService {
     return (response as List).map((json) {
       return Store.fromJson(json['stores']);
     }).toList();
+  }
+
+  // Debug method to test media URL generation
+  static Future<String> testMediaUrl(String fileName) async {
+    try {
+      final mediaUrl = _client.storage.from('products').getPublicUrl(fileName);
+      print('Generated media URL: $mediaUrl');
+      return mediaUrl;
+    } catch (e) {
+      print('Error generating media URL: $e');
+      throw e;
+    }
+  }
+
+  // Method to check if storage bucket exists and is configured
+  static Future<void> checkStorageConfiguration() async {
+    try {
+      final buckets = await _client.storage.listBuckets();
+      print('Available buckets: ${buckets.map((b) => b.name)}');
+      
+      // Check if products bucket exists
+      Bucket? productsBucket;
+      for (final bucket in buckets) {
+        if (bucket.name == 'products') {
+          productsBucket = bucket;
+          break;
+        }
+      }
+      
+      if (productsBucket != null) {
+        print('Products bucket found: ${productsBucket.name}');
+        print('Public: ${productsBucket.public}');
+      } else {
+        print('Products bucket not found');
+      }
+    } catch (e) {
+      print('Error checking storage configuration: $e');
+      throw e;
+    }
   }
 
 
